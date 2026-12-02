@@ -61,7 +61,7 @@ ln -s "$PWD" "${CODEX_HOME:-$HOME/.codex}/skills/unlimited-motion"
 
 ## 在 Mac 上跑一次真正的模型推理
 
-在 Apple Silicon Mac 上双击 [Run-Metal.command](Run-Metal.command)。首次需要 `python3`、`uv` 或 Python 3.12，以及 FFmpeg 和 librsvg；用 Homebrew 可以一次安装 `brew install python uv ffmpeg librsvg`。脚本会新建独立环境、安装锁定哈希的 MLX 依赖、校验权重，用 [浮标 PNG](examples/metal-buoy/buoy.png) 做一次全新的推理，再输出 2 秒的 MP4。打开终端末尾打印的任务目录，可以对照 `reference.png`、`actor.svg`、`film.mp4` 和 `state.json`。
+在 macOS 15 及以上的 Apple Silicon Mac 上双击 [Run-Metal.command](Run-Metal.command)。首次需要 `python3`、`uv` 或 Python 3.12，以及 FFmpeg 和 librsvg；用 Homebrew 可以一次安装 `brew install python uv ffmpeg librsvg`。脚本会新建独立环境、安装锁定哈希的 MLX 依赖、校验权重，用 [浮标 PNG](examples/metal-buoy/buoy.png) 做一次全新的推理，再输出 2 秒的 MP4。打开终端末尾打印的任务目录，可以对照 `reference.png`、`actor.svg`、`film.mp4` 和 `state.json`。
 
 在自己的图片上复测，执行以下命令。第一次生成后，省略 `--fresh` 可以复用同一模型生成的 SVG。
 

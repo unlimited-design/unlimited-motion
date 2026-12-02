@@ -14,7 +14,7 @@
 
 ## 检查本地模型的结果
 
-脚本在本目录创建带时间戳的任务。打开其中的 `reference.png` 可看送给模型的像素。生成的 `actor.svg`、透明遮罩 `matte.png`、`rig.json`、`binding.html`、`action-check.mp4` 和 `film.mp4` 都位于同一目录。验证脚本会核对人物输入和 SVG 的 SHA-256，并检查 `state.json` 的模型来源、GPU 和缓存命中情况。
+安装和推理的终端日志保存在仓库根目录的 `runs/sweet-dreams-metal-*.log`。脚本在本目录创建带时间戳的任务。打开其中的 `reference.png` 可看送给模型的像素。生成的 `actor.svg`、透明遮罩 `matte.png`、`rig.json`、`binding.html`、`action-check.mp4` 和 `film.mp4` 都位于同一目录。验证脚本会核对人物输入和 SVG 的 SHA-256，并检查 `state.json` 的模型来源、GPU 和缓存命中情况。
 
 ## 几何矢量对照
 

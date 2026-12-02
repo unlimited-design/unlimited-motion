@@ -145,12 +145,13 @@ def runtime(home):
             subprocess.run(["uv", "venv", "--python", "3.12", str(env)], check=True)
         else:
             raise ValueError("Metal requires Python 3.12 or uv. On macOS: brew install uv")
-    if shutil.which("uv"):
-        cmd = ["uv", "pip", "install", "--python", str(py)]
-    else:
-        subprocess.run([str(py), "-m", "ensurepip"], check=True)
-        cmd = [str(py), "-m", "pip", "install"]
-    subprocess.run([*cmd, "--only-binary", ":all:", "--require-hashes", "-r", str(lock)], check=True)
+    subprocess.run([str(py), "-m", "ensurepip"], check=True)
+    cmd = [str(py), "-m", "pip", "--disable-pip-version-check", "install",
+           "--timeout", "90", "--retries", "3"]
+    # The complete dependency closure is locked. The local wheel listing avoids
+    # a second dependency resolution against changing index metadata at setup time.
+    subprocess.run([*cmd, "--no-index", "--find-links", str(PACKAGE / "wheels.html"),
+                    "--no-deps", "--only-binary", ":all:", "--require-hashes", "-r", str(lock)], check=True)
     subprocess.run([str(py), "-c",
                     "import mlx.core as mx; from unlimited_svg_mlx import UnlimitedSVG; "
                     "assert mx.metal.is_available(), 'No Metal GPU is available to MLX'; "

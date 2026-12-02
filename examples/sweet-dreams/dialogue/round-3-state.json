@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "stage": "complete",
+  "actor": {
+    "source": "imported-svg",
+    "name": "contours.svg"
+  },
+  "reviewed_inputs": "7d8f79d0f060dae659d5d3f25f8425dc6ba07a25cbc1bacd20fbd86af61a2a42",
+  "preview": {
+    "frames": 60,
+    "fps": 12,
+    "width": 960,
+    "height": 540,
+    "duration": 5.0,
+    "encode_render_seconds": 2.207,
+    "binding": "weighted-mesh"
+  },
+  "film_inputs": "7d8f79d0f060dae659d5d3f25f8425dc6ba07a25cbc1bacd20fbd86af61a2a42",
+  "mode": "approved",
+  "film": {
+    "frames": 120,
+    "fps": 24,
+    "width": 720,
+    "height": 960,
+    "duration": 5.0,
+    "encode_render_seconds": 5.376,
+    "binding": "weighted-mesh",
+    "stage_and_encode_seconds": 7.434
+  }
+}

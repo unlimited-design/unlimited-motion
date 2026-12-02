@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "kind": "human",
+  "bones": {
+    "body": {
+      "parent": null,
+      "start": [
+        0.5,
+        0.52
+      ],
+      "end": [
+        0.5,
+        0.29
+      ]
+    },
+    "head": {
+      "parent": "body",
+      "start": [
+        0.51,
+        0.29
+      ],
+      "end": [
+        0.53,
+        0.11
+      ]
+    },
+    "arm_far": {
+      "parent": "body",
+      "start": [
+        0.43,
+        0.33
+      ],
+      "end": [
+        0.28,
+        0.6
+      ]
+    },
+    "arm": {
+      "parent": "body",
+      "start": [
+        0.57,
+        0.32
+      ],
+      "end": [
+        0.63,
+        0.45
+      ]
+    },
+    "forearm": {
+      "parent": "arm",
+      "start": [
+        0.63,
+        0.45
+      ],
+      "end": [
+        0.72,
+        0.54
+      ]
+    },
+    "hand": {
+      "parent": "forearm",
+      "start": [
+        0.72,
+        0.54
+      ],
+      "end": [
+        0.75,
+        0.6
+      ]
+    },
+    "hind": {
+      "parent": "body",
+      "start": [
+        0.46,
+        0.55
+      ],
+      "end": [
+        0.42,
+        0.74
+      ]
+    },
+    "hind_shin": {
+      "parent": "hind",
+      "start": [
+        0.42,
+        0.74
+      ],
+      "end": [
+        0.39,
+        0.94
+      ]
+    },
+    "fore": {
+      "parent": "body",
+      "start": [
+        0.55,
+        0.55
+      ],
+      "end": [
+        0.6,
+        0.74
+      ]
+    },
+    "fore_shin": {
+      "parent": "fore",
+      "start": [
+        0.6,
+        0.74
+      ],
+      "end": [
+        0.6,
+        0.94
+      ]
+    }
+  },
+  "stride": 0.46,
+  "amplitude": 1.0
+}

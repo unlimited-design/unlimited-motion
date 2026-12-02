@@ -1,0 +1,16 @@
+{
+  "method": "manual",
+  "binding": "weighted-mesh",
+  "visible_bounds_px": [
+    0,
+    0,
+    137,
+    256
+  ],
+  "sample_size_px": [
+    137,
+    256
+  ],
+  "foot_candidates": [],
+  "notes": []
+}

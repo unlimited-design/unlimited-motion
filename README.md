@@ -1,14 +1,29 @@
 # unlimited-motion
 
-![Last Light · 信使狐狸穿过山口，抵达黄铜星盘](docs/media/cover.webp)
-
 给一张角色 PNG，Mac 版会调用百度 Unlimited-SVG 的 BF16 权重，在本机 Metal GPU 上生成 SVG，再用这张 SVG 绑定关节、安排步伐和视线。它适合 RPG 过场、角色出场、机关演示，以及需要反复调整节奏的短片。
 
-[狐狸信使 · 12 秒有声成片](docs/media/last-light.mp4) · [同一段表演的动作预检](docs/media/action-check.mp4) · [山口行礼 · 5 秒人形样片](docs/media/mountain-greeting.mp4)
+## Sweet Dreams · 一张人像改三轮
 
-[Sweet Dreams · 用一张真实人像做 3:4 半身动画](examples/sweet-dreams/README.md) · [骨骼预览](examples/sweet-dreams/contour-joints.mp4)
+一张戴眼镜、穿粉色 T 恤、双手插袋的人像，做成了下面三段 5 秒竖屏动画。从左到右同步播放，留意听到招呼时的头部方向、肩膀跟上的时机，以及结尾的镜头。
 
-## 看一次，再决定
+![同一角色三轮同步回放，从左到右依次为初版、向右侧头、收小幅度并锁定镜头](examples/sweet-dreams/dialogue/comparison.webp)
+
+| 轮次 | 导演和动画师的示例对话 | 实际交付 |
+| --- | --- | --- |
+| 初版 | **导演**　用这张图做五秒，手插着兜，轻轻歪一下头。先给我看看骨架。<br>**动画师**　他先往画面左边歪头，再回正。可以并排看眼镜和颈部支点怎么动。 | [初版成片](examples/sweet-dreams/contour-preview.mp4) · [看骨架](examples/sweet-dreams/contour-joints.mp4) · [关键帧](examples/sweet-dreams/take.json) |
+| 改动作 | **导演**　像是右边有人叫他。往那边反应快一点，停一秒，肩膀晚一点跟。<br>**动画师**　头从 0.55 秒开始动，1.10 秒到 12°，停到 2.10 秒。肩膀晚 0.20 秒起动。 | [第二版成片](examples/sweet-dreams/dialogue/round-2.mp4) · [看骨架](examples/sweet-dreams/dialogue/round-2-joints.mp4) · [关键帧](examples/sweet-dreams/dialogue/round-2.json) |
+| 定稿 | **导演**　这个反应有点大，幅度收一半。镜头别推，最后一秒定住，我要拿一帧做封面。<br>**动画师**　头收到 6°，保留那一秒停顿。第 4 秒回正，固定机位收尾，封面取自 4.5 秒。 | [定稿成片](examples/sweet-dreams/dialogue/round-3.mp4) · [看骨架](examples/sweet-dreams/dialogue/round-3-joints.mp4) · [关键帧](examples/sweet-dreams/dialogue/round-3.json) · [封面 PNG](examples/sweet-dreams/dialogue/cover.png) |
+
+这三版共用同一张 [原始 PNG](examples/sweet-dreams/input.png)、一份由人物像素生成的 [SVG](examples/sweet-dreams/contours.svg) 和 [10 骨骼绑定](examples/sweet-dreams/rig.json)。下载仓库后，用浏览器打开[人像绑定编辑器](examples/sweet-dreams/binding.html)，可拖动颈、肩、肘等支点，再导出自己的绑定。三版的矢量母版均由 OpenCV 几何矢量化生成。百度 Unlimited-SVG 的 Metal 入口和本次模型运行状态见[案例与复现命令](examples/sweet-dreams/README.md)。
+
+## 其他角色的骨骼和成片
+
+| 角色 | 人物与动作绑定 | 视频 |
+| --- | --- | --- |
+| 信使狐狸 · 穿过山口 | [角色 SVG](assets/cast/courier.svg) · [骨骼 JSON](examples/last-light/rig.json) · [离线编辑器](examples/last-light/binding.html) · [绑定报告](examples/last-light/binding-report.json) | [12 秒有声成片](docs/media/last-light.mp4) · [动作预检](docs/media/action-check.mp4) |
+| 山口行礼 · 人物挥手 | [角色 SVG](assets/cast/wayfinder.svg) · [骨骼 JSON](examples/mountain-greeting/rig.json) · [离线编辑器](examples/mountain-greeting/binding.html) · [绑定报告](examples/mountain-greeting/binding-report.json) | [5 秒人物成片](docs/media/mountain-greeting.mp4) · [动作预检](examples/mountain-greeting/action-check.mp4) |
+
+![Last Light · 信使狐狸穿过山口，抵达黄铜星盘](docs/media/cover.webp)
 
 在 *Last Light* 里，狐狸背着灯穿过渡槽前的小路。走近山口时，一根挂旗的石柱从镜头前掠过。狐狸越过路坎，收步，抬头，远处的黄铜星盘才亮起来。整段只使用一张狐狸母版。片中角色、风景与乐句均为本仓库原创。内置示例使用手绘分层 SVG，方便没有模型权重的机器复现。
 
@@ -105,7 +120,7 @@ Mac 上也可显式指定原来的 `--backend mlx` 使用社区 4-bit 适配器�
 | --- | --- |
 | [SKILL.md](SKILL.md) | Agent 入口、动作确认和一次到底的交付约定 |
 | [格式说明](docs/format.md) | 角色坐标、绑定模式、场景图层、动作曲线和自定义表演 |
-| [examples](examples) | 可改写的镜头谱，含狐狸信使和山口行礼 |
+| [examples](examples) | 人像三轮改片、狐狸信使和山口行礼的镜头谱、骨骼和成片 |
 | [assets](assets) | 三类演员的分层母版、可替换的场景、离线绑定编辑器 |
 | [unlimited_motion](unlimited_motion) | 模型适配、轮廓绑定、骨骼、镜头采样、渲染和任务状态 |
 | [tests](tests) | 接触点、镜头连续性、无标签 SVG、预检失效、模型适配契约和 MP4 冒烟测试 |

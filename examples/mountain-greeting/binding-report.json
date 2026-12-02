@@ -1,0 +1,16 @@
+{
+  "method": "named-layers",
+  "binding": "cutout-fk",
+  "visible_bounds_px": [
+    33,
+    5,
+    122,
+    242
+  ],
+  "sample_size_px": [
+    154,
+    256
+  ],
+  "foot_candidates": [],
+  "notes": []
+}

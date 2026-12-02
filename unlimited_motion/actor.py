@@ -102,8 +102,8 @@ class Actor:
         xx,yy=np.meshgrid(self.xs,self.ys)
         self.points=np.stack([xx,yy],axis=-1).reshape(-1,2)
 
-    def draw(self, canvas, pos, scale, travel, t, gesture, show_pins=False, offsets=None):
-        mats,pins=poses(self.rig,self.size,travel,t,gesture,offsets)
+    def draw(self, canvas, pos, scale, travel, t, gesture, show_pins=False, offsets=None, wrist=None):
+        mats,pins=poses(self.rig,self.size,travel,t,gesture,offsets,wrist)
         if self.mode=="cutout-fk":
             for bone, tile, (l,u,r,b) in self.groups:
                 m=mats[bone]

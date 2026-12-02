@@ -56,6 +56,26 @@ class Score:
                 raise ValueError(f"Invalid key order on {name}")
             self.channels[name]=(times,make_curve(times,[p[1] for p in keys]))
 
+        self.wrist = None
+        if "wrist_track" in spec:
+            track = spec["wrist_track"]
+            keys = track["keys"]
+            if (track["bend"] not in (-1, 1) or not keys
+                    or any(len(key) != 3 or not all(map(math.isfinite, key)) for key in keys)):
+                raise ValueError("wrist_track needs a fixed bend side and [time, x, y] keys")
+            times = [key[0] for key in keys]
+            if times[0] < 0 or times[-1] > self.duration or any(a >= b for a, b in zip(times, times[1:])):
+                raise ValueError("Invalid wrist_track times")
+            if {"arm", "forearm"} & self.channels.keys():
+                raise ValueError("wrist_track owns the arm and forearm during this take")
+            self.wrist = times, make_curve(times, [k[1] for k in keys]), make_curve(times, [k[2] for k in keys]), track["bend"]
+
+    def wrist_at(self, t):
+        if self.wrist is None:
+            return None
+        times, x, y, bend = self.wrist
+        return (sample(times, x, t), sample(times, y, t)), bend
+
     def angles(self,t):
         return {k:sample(times,curve,t) for k,(times,curve) in self.channels.items()}
 

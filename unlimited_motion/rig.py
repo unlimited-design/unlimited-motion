@@ -1,6 +1,7 @@
 """Rest-space pivots, forward kinematics and contact-driven two-link IK."""
 import math
 import numpy as np
+from .contact import reach
 
 
 def preset(kind):
@@ -74,10 +75,15 @@ def heading(v):
     return math.atan2(v[1],v[0])
 
 
-def poses(rig, size, travel, t, gesture, offsets=None):
+def poses(rig, size, travel, t, gesture, offsets=None, wrist=None):
     """travel is signed world displacement divided by the rendered actor height."""
     dim = np.array(size)
     pins = {k:(np.array(b["start"])*dim,np.array(b["end"])*dim) for k,b in rig["bones"].items()}
+    if wrist is not None:
+        bones = rig["bones"]
+        if ("arm" not in bones or "forearm" not in bones or bones["forearm"]["parent"] != "arm"
+                or bones["forearm"]["start"] != bones["arm"]["end"]):
+            raise ValueError("wrist_track needs a connected arm and forearm at the elbow")
     phase = travel / rig["stride"]
     wave = math.sin(math.tau*phase)
     amp = rig["amplitude"]
@@ -93,7 +99,20 @@ def poses(rig, size, travel, t, gesture, offsets=None):
             continue
         start,end=pins[k]
         parent=mats[b["parent"]] if b["parent"] else np.eye(3)
-        if k in foot_phases:
+        if k == "arm" and wrist is not None:
+            target, bend = wrist
+            goal = mapped(np.linalg.inv(parent), np.array(target) * dim)
+            tip = pins["forearm"][1]
+            limb = reach(start, goal, np.linalg.norm(end - start), np.linalg.norm(tip - end),
+                         bend, rest_direction=end - start)
+            error = math.dist(limb.tip, goal) / size[1]
+            if error > 1e-5:
+                raise ValueError(f"Wrist contact out of reach at {t:.3f}s by {error:.2%} of actor height; move the root or target")
+            alpha = heading(np.array(limb.joint) - start) - heading(end - start)
+            beta = heading(np.array(limb.tip) - limb.joint) - heading(tip - end) - alpha
+            mats[k] = parent @ turn(start, alpha)
+            mats["forearm"] = mats[k] @ turn(end, beta)
+        elif k in foot_phases:
             foot=pins[k+"_shin"][1]
             u=(phase+foot_phases[k])%1
             stride=rig["stride"]*size[1]

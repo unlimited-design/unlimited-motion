@@ -126,7 +126,7 @@ class Stage:
             self.signal(canvas,screen(beacon["x"],beacon["y"]),smooth((t-beacon["time"])/beacon["rise"]),t,z)
         scale=self.actor_height*z*self.r/self.actor.size[1]
         pos=g-np.array([self.actor.size[0]*.5,self.actor.size[1]*spec["foot_anchor"]])*scale-[0,q["lift"]*self.r*z]
-        self.actor.draw(canvas,pos,scale,travel,t,q["gesture"],offsets=self.score.angles(t))
+        self.actor.draw(canvas,pos,scale,travel,t,q["gesture"],offsets=self.score.angles(t),wrist=self.score.wrist_at(t))
         for item in self.layers:
             if item[0].get("front"):
                 self.plate(canvas,item,q["camera"],z)
@@ -179,7 +179,11 @@ class Stage:
             y=ground-self.spec["foot_anchor"]*h-q["lift"]*h/self.actor_height
             pen.line([xy(x-174,ground),xy(x+174,ground)],fill="#8b9e8c")
             pos=np.array([x*r-self.actor.size[0]*scale*.5,y*r])
-            self.actor.draw(canvas,pos,scale,travel,t,q["gesture"],show_pins=pins,offsets=self.score.angles(t))
+            wrist = self.score.wrist_at(t)
+            self.actor.draw(canvas,pos,scale,travel,t,q["gesture"],show_pins=pins,offsets=self.score.angles(t),wrist=wrist)
+            if pins and wrist is not None:
+                gx, gy = pos + np.array(wrist[0]) * self.actor.size * scale
+                pen.ellipse((gx-5*r, gy-5*r, gx+5*r, gy+5*r),outline="#ffd482",width=max(1,round(2*r)))
         label(35,471,"Silhouette",17,"#f6dfb7")
         label(485,471,"Joint overlay",17,"#f6dfb7")
         label(793,473,f"{t:04.1f} / {self.score.duration:.1f} s",15,"#a8beac")

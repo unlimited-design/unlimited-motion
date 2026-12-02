@@ -1,0 +1,15 @@
+{
+  "version": 1, "title": "Lake buoy", "width": 1280, "height": 720, "fps": 24,
+  "seed": 814, "actor_height": 175, "ground": 396, "foot_anchor": 0.99,
+  "layers": [
+    {"asset": "builtin:sky", "depth": 0.03},
+    {"asset": "builtin:ranges", "depth": 0.15},
+    {"asset": "builtin:lake", "depth": 0.32}
+  ],
+  "score": [
+    {"t": 0, "x": 515, "camera": 32, "zoom": 1, "lift": 0, "gesture": 0},
+    {"t": 1, "x": 518, "camera": 48, "zoom": 1.03, "lift": 4, "gesture": 0.04},
+    {"t": 2, "x": 515, "camera": 60, "zoom": 1.06, "lift": 0, "gesture": 0}
+  ],
+  "bone_tracks": {"body": [[0, -3], [1, 3], [2, -3]]}
+}

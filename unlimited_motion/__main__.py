@@ -7,7 +7,7 @@ from pathlib import Path
 from xml.etree.ElementTree import ParseError
 
 from . import backend, __version__
-from .workflow import prepare, check, finish
+from . import metal
 
 
 def main(argv=None):
@@ -17,6 +17,7 @@ def main(argv=None):
     subs.add_parser("doctor",help="inspect local render tools and model readiness")
     setup=subs.add_parser("setup-model",help="install isolated local inference environment and pinned weights")
     setup.add_argument("--backend",choices=backend.MODELS)
+    setup.add_argument("--weights-dir", type=Path, help="reuse a verified local original Baidu BF16 checkpoint")
     make=subs.add_parser("make",help="prepare actor and render its action check or its full take")
     make.add_argument("--job",type=Path,required=True)
     source=make.add_mutually_exclusive_group(required=True)
@@ -28,6 +29,7 @@ def main(argv=None):
     make.add_argument("--rig",type=Path,help="supplied rest-pose rig JSON")
     make.add_argument("--backend",choices=backend.MODELS)
     make.add_argument("--auto",action="store_true",help="render immediately, skipping action check")
+    make.add_argument("--fresh", action="store_true", help="regenerate SVG from the image even if a trace is cached")
     review=subs.add_parser("check",help="rebuild action-check.mp4 and binding.html")
     review.add_argument("--job",type=Path,required=True)
     final=subs.add_parser("finish",help="export film.mp4 from the current job")
@@ -43,15 +45,21 @@ def main(argv=None):
                 print(f"{name}: {shutil.which(name) or 'missing'}")
             try:
                 engine=backend.native()
-                ready=(backend.model_home()/engine/"ready.json").exists()
+                ready=backend.ready(backend.model_home()/engine,engine)
+                if engine == "metal":
+                    print(f"Metal GPU visible: {metal.gpu_available()}")
                 print(f"local inference: {engine}, {'installed' if ready else 'setup required'}")
             except ValueError as exc:
                 print(exc)
             return 0 if all(shutil.which(n) for n in ("ffmpeg","rsvg-convert")) else 1
         if args.command=="setup-model":
-            print(backend.setup(args.backend))
-        elif args.command=="make":
-            job=prepare(args.job,args.kind,args.image,args.svg,args.take,args.rig,args.backend)
+            print(backend.setup(args.backend, args.weights_dir))
+            return 0
+        from .workflow import prepare, check, finish
+        if args.command=="make":
+            if args.fresh and not args.image:
+                parser.error("--fresh requires --image")
+            job=prepare(args.job,args.kind,args.image,args.svg,args.take,args.rig,args.backend,args.fresh)
             print(finish(job,auto=True) if args.auto else check(job))
         elif args.command=="check":
             print(check(args.job))

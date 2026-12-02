@@ -144,7 +144,7 @@ class WorkflowTests(unittest.TestCase):
         ImageDraw.Draw(im).ellipse((8,9,80,120),fill="orange")
         image=self.dir/"actor.png"
         im.save(image)
-        def output(path,engine):
+        def output(path,engine,fresh=False):
             with Image.open(path) as img:
                 self.assertEqual(img.size,(2048,2048))
             self.assertEqual(engine,"mlx")

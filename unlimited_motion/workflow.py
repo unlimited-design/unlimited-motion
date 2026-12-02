@@ -28,7 +28,7 @@ def locked(job):
         yield
 
 
-def prepare(job,kind,image=None,svg=None,take=None,rig=None,engine=None):
+def prepare(job,kind,image=None,svg=None,take=None,rig=None,engine=None,fresh=False):
     job=Path(job).resolve()
     if job.exists():
         raise ValueError("Job already exists. Use check or finish on it, or choose a new directory.")
@@ -53,7 +53,7 @@ def prepare(job,kind,image=None,svg=None,take=None,rig=None,engine=None):
                 atomic(tmp/layer["asset"],source.read_bytes())
         if image:
             prepare_reference(image,tmp/"reference.png",tmp/"matte.png")
-            data,meta=backend.trace(tmp/"reference.png",engine)
+            data,meta=backend.trace(tmp/"reference.png",engine,fresh=fresh)
             meta.update(source="model",input_sha256=hashlib.sha256(Path(image).read_bytes()).hexdigest())
         else:
             source=Path(svg) if svg else ROOT/"assets/cast"/(DEMO[kind]+".svg")

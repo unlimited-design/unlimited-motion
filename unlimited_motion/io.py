@@ -9,7 +9,6 @@ import tempfile
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 SVG = "http://www.w3.org/2000/svg"
@@ -84,6 +83,8 @@ def viewbox(root):
 
 
 def raster(data, width, height):
+    from PIL import Image
+
     args = ["rsvg-convert", "-w", str(width), "-h", str(height)]
     result = subprocess.run(args, input=data, stdout=subprocess.PIPE, check=True)
     with Image.open(io.BytesIO(result.stdout)) as im:

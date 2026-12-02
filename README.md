@@ -2,7 +2,7 @@
 
 ![Last Light · 信使狐狸穿过山口，抵达黄铜星盘](docs/media/cover.webp)
 
-把一张角色图变成一位可以反复导演的演员。Unlimited-SVG 在本机把参考图绘成 SVG，unlimited-motion 给它绑定关节、安排步伐和视线，再让相机陪它走完一段路。它适合 RPG 过场、角色出场、机关演示，以及需要反复调整节奏的短片。
+给一张角色 PNG，Mac 版会调用百度 Unlimited-SVG 的 BF16 权重，在本机 Metal GPU 上生成 SVG，再用这张 SVG 绑定关节、安排步伐和视线。它适合 RPG 过场、角色出场、机关演示，以及需要反复调整节奏的短片。
 
 [狐狸信使 · 12 秒有声成片](docs/media/last-light.mp4) · [同一段表演的动作预检](docs/media/action-check.mp4) · [山口行礼 · 5 秒人形样片](docs/media/mountain-greeting.mp4)
 
@@ -57,16 +57,26 @@ mkdir -p "${CODEX_HOME:-$HOME/.codex}/skills"
 ln -s "$PWD" "${CODEX_HOME:-$HOME/.codex}/skills/unlimited-motion"
 ```
 
-## 本地推理
+## 在 Mac 上跑一次真正的模型推理
 
-| 本机环境 | 后端 | 首次部署 |
-| --- | --- | --- |
-| Apple Silicon | Xylolabs 移植的 MLX 4-bit 版，权重仓库约 2.72 GB | 使用 Python 3.12 或 3.11，安装 mlx-vlm 0.8.1 |
-| x86-64 Linux、支持 BF16 的 NVIDIA GPU | 百度原版 Transformers，权重约 6.67 GB | 使用 Python 3.12，按官方推理示例锁定依赖 |
+在 Apple Silicon Mac 上双击 [Run-Metal.command](Run-Metal.command)。首次需要 `python3`、`uv` 或 Python 3.12，以及 FFmpeg 和 librsvg；用 Homebrew 可以一次安装 `brew install python uv ffmpeg librsvg`。脚本会新建独立环境、安装锁定哈希的 MLX 依赖、校验权重，用 [浮标 PNG](examples/metal-buoy/buoy.png) 做一次全新的推理，再输出 2 秒的 MP4。打开终端末尾打印的任务目录，可以对照 `reference.png`、`actor.svg`、`film.mp4` 和 `state.json`。
 
-安装器优先寻找对应的 Python 解释器，缺少时通过 `uv` 准备 3.12。默认按平台选择，也可显式传 `--backend mlx` 或 `--backend cuda`。模型代码和权重固定到指定提交，第一次部署需要访问 Python 包源和 Hugging Face。模型保存在 `.models/`，可用 `UNLIMITED_MOTION_HOME` 指向共享缓存目录。
+在自己的图片上复测，执行以下命令。第一次生成后，省略 `--fresh` 可以复用同一模型生成的 SVG。
 
-图像入口会校正 EXIF 方向，保留前景遮罩，准备 2048 × 2048 的输入，再执行本地模型。相同输入和模型修订共用 SVG 缓存。改步幅、灯光触发时刻、相机或分辨率只需要重新渲染。模型版本、角色来源和缓存命中记录在任务的 `state.json` 中。部署依据见[百度模型卡](https://huggingface.co/baidu/Unlimited-SVG)和[社区 MLX 模型卡](https://huggingface.co/Xylolabs/Unlimited-SVG-MLX-4bit)。
+```bash
+./scripts/motion setup-model --backend metal
+./scripts/motion make --backend metal --image courier.png --kind animal --fresh --auto --job runs/my-first-metal-take
+```
+
+Mac 默认使用 `unlimited-svg-mlx==0.1.0` 加载百度原始 BF16 checkpoint，权重文件为 6,672,547,088 字节。模型安装器从固定版本的 ModelScope 或 Hugging Face 拉取，支持断点续传，用 SHA-256 校验权重、配置和 tokenizer。第一次需要联网，之后可以离线推理。安装器会自动识别参考工作台的标准模型缓存。已有原始权重也可以指定目录，项目就地校验并读取：
+
+```bash
+./scripts/motion setup-model --backend metal --weights-dir /path/to/baidu-bf16
+```
+
+`state.json` 的 `actor` 记录模型仓库、修订号、精度、输入和输出 SHA-256。一次全新且成功的 Metal 推理还会记录 `device: metal-gpu`、`cache_hit: false`、模型加载和生成各自的秒数。使用缓存时记录 `cache_hit: true`。看不到 GPU、权重不符或模型生成失败时，命令报错退出。原有的狐狸、人形样片使用手绘 SVG；本文所列的 6.6 秒仅含渲染和编码。目前尚无本项目在真机上完成 BF16 推理的实测耗时。
+
+Mac 上也可显式指定原来的 `--backend mlx` 使用社区 4-bit 适配器。x86-64 Linux 的 BF16 NVIDIA GPU 继续使用 `--backend cuda`。模型默认安装至 `.models/`，可设置 `UNLIMITED_MOTION_HOME`。参考 [Apple Silicon 工作台](https://github.com/Ziang-Chen/ultimate-svg-metal/tree/c5c8f43c6b90c243e1279d1fac85f82388234723)、[MLX 推理库](https://github.com/Anionex/unlimited-svg-mlx/tree/v0.1.0) 和[百度模型卡](https://huggingface.co/baidu/Unlimited-SVG)。
 
 ## 动作为什么连得起来
 
@@ -98,6 +108,6 @@ ln -s "$PWD" "${CODEX_HOME:-$HOME/.codex}/skills/unlimited-motion"
 | [unlimited_motion](unlimited_motion) | 模型适配、轮廓绑定、骨骼、镜头采样、渲染和任务状态 |
 | [tests](tests) | 接触点、镜头连续性、无标签 SVG、预检失效、模型适配契约和 MP4 冒烟测试 |
 
-运行 `python3 -m unittest discover -s tests -v`。GitHub Actions 在 Linux 上运行无需下载权重的测试。更换模型后，还需在目标设备上用真实参考图跑一次 `make --image`，查看轮廓、遮罩和关节在大幅动作时是否对齐。本次开发环境无法访问模型下载源，首次真实权重推理尚待验证。
+运行 `python3 -m unittest discover -s tests -v`。GitHub Actions 在 Linux 上运行无需下载权重的测试。更换模型后，还需在目标设备上用真实参考图跑一次 `make --image`，查看轮廓、遮罩和关节在大幅动作时是否对齐。Mac 真机验收使用上文的 `Run-Metal.command`，它会强制重新推理并核对生成记录。
 
 代码、原创示例和素材使用 [MIT 许可证](LICENSE)。上游模型和推理环境按各自仓库的许可单独下载。

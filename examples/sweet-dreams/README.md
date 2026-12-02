@@ -47,4 +47,4 @@ cp "$case_dir/dialogue/round-3.json" "$case_dir/dialogue/my-take.json"
 
 三轮影片的矢量母版来自 OpenCV。2026-12-02 的本机模型启动在下载 Python 依赖 `cryptography` 时超时，尚未生成可核验的 BF16 人像 SVG 或成片。
 
-Apple Silicon Mac 上可双击 [Run-Portrait.command](Run-Portrait.command)。它把 [subject.png](subject.png) 等比补成模型输入，加载百度原始 BF16 权重并强制重新推理。终端日志写入仓库根目录的 `runs/sweet-dreams-metal-*.log`。成功后，本目录会出现带时间戳的任务目录，含输入 `reference.png`、模型生成的 `actor.svg`、`matte.png`、骨骼、编辑器、预检和成片。`state.json` 可核对 Metal 设备、缓存命中情况和输入输出 SHA-256。
+日常使用时把人像交给 Agent 即可。开发者在可访问 Metal 的 Apple Silicon 主机上可单独运行[人像验收脚本](Run-Portrait.command)。它把 [subject.png](subject.png) 等比补成模型输入，加载百度原始 BF16 权重并强制重新推理。终端日志写入仓库根目录的 `runs/sweet-dreams-metal-*.log`。成功后，本目录会出现带时间戳的任务目录，含输入 `reference.png`、模型生成的 `actor.svg`、`matte.png`、骨骼、编辑器、预检和成片。`state.json` 可核对 Metal 设备、缓存命中情况和输入输出 SHA-256。

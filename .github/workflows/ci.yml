@@ -8,6 +8,21 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install from a clean interpreter without system render tools
+        shell: bash
+        run: |
+          set -eu
+          python -m venv --without-pip "$RUNNER_TEMP/empty"
+          mkdir "$RUNNER_TEMP/launch-bin"
+          ln -s "$(command -v dirname)" "$RUNNER_TEMP/launch-bin/dirname"
+          ln -s "$(command -v sh)" "$RUNNER_TEMP/launch-bin/sh"
+          export MOTION_PYTHON="$RUNNER_TEMP/empty/bin/python"
+          export UNLIMITED_MOTION_HOME="$RUNNER_TEMP/motion-cache"
+          export PATH="$RUNNER_TEMP/launch-bin"
+          ./scripts/motion install --render-only
+          ./scripts/motion make --svg assets/cast/compass.svg --kind object --take examples/metal-buoy/take.json --job "$RUNNER_TEMP/movie" --auto
+          test -s "$RUNNER_TEMP/movie/film.mp4"
+          test ! -d "$UNLIMITED_MOTION_HOME/metal"
       - run: sudo apt-get update && sudo apt-get install -y librsvg2-bin ffmpeg
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest discover -s tests -v

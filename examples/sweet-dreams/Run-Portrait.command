@@ -8,13 +8,11 @@ mkdir -p runs
 log="$root/runs/sweet-dreams-metal-$(date +%Y%m%d-%H%M%S)-$$.log"
 exec > >(tee -a "$log") 2>&1
 echo "Installation and inference log: $log"
-./scripts/motion setup-model --backend metal
-export MOTION_PYTHON="${UNLIMITED_MOTION_HOME:-$root/.models}/metal/venv/bin/python"
 job="$case_dir/metal-$(date +%Y%m%d-%H%M%S)-$$"
 ./scripts/motion make --image "$case_dir/subject.png" --backend metal --fresh --kind human \
     --rig "$case_dir/rig.json" --take "$case_dir/take.json" --job "$job"
 ./scripts/motion finish --job "$job" --auto
-"$MOTION_PYTHON" - "$job" "$case_dir" <<'PY'
+"${MOTION_PYTHON:-python3}" - "$job" "$case_dir" <<'PY'
 import hashlib
 import json
 import sys

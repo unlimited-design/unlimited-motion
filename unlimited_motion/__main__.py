@@ -7,7 +7,7 @@ from pathlib import Path
 from xml.etree.ElementTree import ParseError
 
 from . import backend, __version__
-from . import metal
+from . import install, metal, runtime
 
 
 def main(argv=None):
@@ -15,6 +15,10 @@ def main(argv=None):
     parser.add_argument("--version",action="version",version=__version__)
     subs=parser.add_subparsers(dest="command",required=True)
     subs.add_parser("doctor",help="inspect local render tools and model readiness")
+    onboarding=subs.add_parser("install",help="prepare and verify rendering and local image inference")
+    onboarding.add_argument("--render-only",action="store_true",help="prepare SVG-to-MP4 rendering only")
+    onboarding.add_argument("--backend",choices=backend.MODELS)
+    onboarding.add_argument("--weights-dir",type=Path,help="reuse a local Metal BF16 checkpoint")
     setup=subs.add_parser("setup-model",help="install isolated local inference environment and pinned weights")
     setup.add_argument("--backend",choices=backend.MODELS)
     setup.add_argument("--weights-dir", type=Path, help="reuse a verified local original Baidu BF16 checkpoint")
@@ -39,6 +43,21 @@ def main(argv=None):
     mode.add_argument("--auto",action="store_true",help="render without preview")
     args=parser.parse_args(argv)
     try:
+        if args.command=="install":
+            if args.render_only and (args.backend or args.weights_dir):
+                parser.error("--render-only cannot be combined with model options")
+            if not args.render_only:
+                engine = args.backend or backend.native()
+                install.check_device(engine)
+        if args.command != "setup-model":
+            runtime.render_python(sys.argv[1:] if argv is None else argv, inspect_only=args.command=="doctor")
+        if args.command=="install":
+            install.verify_render()
+            print("Render verified: SVG to H.264 MP4", flush=True)
+            if not args.render_only:
+                meta = install.verify_model(engine, args.weights_dir)
+                print(f"Local inference verified: {engine}, fresh sample inference, SVG {meta['svg_sha256']}")
+            return 0
         if args.command=="doctor":
             print(f"unlimited-motion {__version__} | {platform.system()} {platform.machine()}")
             for name in ["rsvg-convert","ffmpeg","uv"]:
@@ -47,11 +66,13 @@ def main(argv=None):
                 engine=backend.native()
                 ready=backend.ready(backend.model_home()/engine,engine)
                 if engine == "metal":
-                    print(f"Metal GPU visible: {metal.gpu_available()}")
+                    print(f"Metal GPU visible to this process: {metal.gpu_available()}")
                 print(f"local inference: {engine}, {'installed' if ready else 'setup required'}")
             except ValueError as exc:
                 print(exc)
-            return 0 if all(shutil.which(n) for n in ("ffmpeg","rsvg-convert")) else 1
+            missing = runtime.missing_render()
+            print("render dependencies: " + (", ".join(missing) + " missing" if missing else "available"))
+            return int(bool(missing))
         if args.command=="setup-model":
             print(backend.setup(args.backend, args.weights_dir))
             return 0

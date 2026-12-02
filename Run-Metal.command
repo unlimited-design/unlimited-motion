@@ -2,27 +2,11 @@
 set -eu
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 cd "$(dirname "$0")"
-root=$(pwd -P)
-for tool in ffmpeg rsvg-convert; do
-  if ! command -v "$tool" >/dev/null; then
-    echo 'Install the render tools with: brew install ffmpeg librsvg' >&2
-    exit 1
-  fi
-done
-if [ -n "${UNLIMITED_MOTION_HOME:-}" ]; then
-  mkdir -p "$UNLIMITED_MOTION_HOME"
-  UNLIMITED_MOTION_HOME=$(cd "$UNLIMITED_MOTION_HOME" && pwd -P)
-else
-  UNLIMITED_MOTION_HOME="$root/.models"
-fi
-export UNLIMITED_MOTION_HOME
-./scripts/motion setup-model --backend metal
-export MOTION_PYTHON="$UNLIMITED_MOTION_HOME/metal/venv/bin/python"
 mkdir -p runs
 job="runs/metal-buoy-$(date +%Y%m%d-%H%M%S)-$$"
 ./scripts/motion make --backend metal --fresh --image examples/metal-buoy/buoy.png \
   --kind object --take examples/metal-buoy/take.json --job "$job" --auto
-"$MOTION_PYTHON" - "$job" <<'PY'
+"${MOTION_PYTHON:-python3}" - "$job" <<'PY'
 import hashlib
 import json
 import sys

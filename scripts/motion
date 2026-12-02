@@ -1,13 +1,16 @@
 #!/usr/bin/env sh
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+export PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}"
 py=${MOTION_PYTHON:-python3}
-if [ -z "${MOTION_PYTHON:-}" ]; then
-  if [ -x "$root/.venv/bin/python" ]; then
-    py="$root/.venv/bin/python"
-  elif [ -f "${UNLIMITED_MOTION_HOME:-$root/.models}/metal/ready.json" ] &&
-       [ -x "${UNLIMITED_MOTION_HOME:-$root/.models}/metal/venv/bin/python" ]; then
-    py="${UNLIMITED_MOTION_HOME:-$root/.models}/metal/venv/bin/python"
-  fi
+if [ -z "${MOTION_PYTHON:-}" ] && [ -x "$root/.venv/bin/python" ]; then
+  py="$root/.venv/bin/python"
 fi
-PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" exec "$py" -m unlimited_motion "$@"
+if "$py" -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then
+  exec "$py" -m unlimited_motion "$@"
+fi
+if [ -z "${MOTION_PYTHON:-}" ] && command -v uv >/dev/null; then
+  exec uv run --no-project --python 3.12 python -m unlimited_motion "$@"
+fi
+echo "The skill host needs Python 3.10+ or uv to launch unlimited-motion." >&2
+exit 1

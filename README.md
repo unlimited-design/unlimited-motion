@@ -33,61 +33,28 @@
 
 默认先交一段动作预检。左边看轮廓，右边看同一时刻的关节，两边共用成片的表演曲线。足尖在地面上滑、提灯绕着错误的点打转、角色抬头时脖子断开，都适合在这里修。打开生成的 `binding.html` 拖动支点，导出新绑定即可复看。选择 `--auto` 则直接交片。
 
-## 本地起步
+## 新环境第一次使用
 
-需要 Python 3.10 及以上、带 libx264 的 FFmpeg 和 librsvg。模型运行在独立的 Python 环境中，导入现成 SVG 和渲染样片只需要以下依赖。请在本仓库根目录执行。
+将仓库安装到客户端的技能目录后，可以直接说「用这张 PNG 做五秒动画，直接给我成片」。Agent 调用同一个入口准备依赖、处理这张图、导出 MP4。已有 SVG 可以直接渲染，无需下载推理权重。
 
-```bash
-# macOS
-brew install python ffmpeg librsvg
+| 安装方式 | 什么时候准备本地推理 |
+| --- | --- |
+| 让 Agent 安装并初始化，或由宿主执行安装回调 | 宿主在日后执行任务的同一 GPU 环境调用 `scripts/motion install`。返回成功前会验证 SVG 渲染、H.264 编解码，并使用百度模型生成的浮标 SVG 验收。 |
+| 客户端只复制或发现技能目录 | 首次处理 PNG/JPEG 时自动准备，用用户的图片直接推理。首次任务需要等待下载，后续任务复用环境和权重。 |
+| 只用已有 SVG | 可直接出片。宿主也可用 `scripts/motion install --render-only` 提前验证渲染。 |
 
-# Debian / Ubuntu
-sudo apt-get install python3 python3-venv ffmpeg librsvg2-bin
-```
+宿主需要支持执行脚本，提供 Python 3.10+（含 venv/ensurepip）或 uv，以及可写的用户缓存。冷启动需要能访问依赖和模型源。已有 FFmpeg 和 librsvg 会被复用，缺少时入口会在私有 Python 环境内安装自带 FFmpeg 的 wheel 和 resvg。首次模型推理需要当前进程能访问 Metal（Apple Silicon、macOS 15+）或 BF16 CUDA（x86-64 Linux）。沙箱屏蔽 GPU 时，Agent 应说明当前执行器的限制。接入方可把安装和任务放到同一台已授权的 GPU 执行器。
 
-```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-
-./scripts/motion doctor
-./scripts/motion make --demo --kind animal --job runs/first-look
-# 打开 runs/first-look/action-check.mp4
-./scripts/motion finish --job runs/first-look --approve
-```
-
-用自己的角色图直接出片，第一次会部署模型。建议使用透明 PNG，或纯色背景、四肢分开的单个角色。只有文字时，先由调用此 Skill 的创作 Agent 按设定作一张角色参考图。原始模型的输入是图像。
+以下是宿主接入或开发调试使用的入口。安装器没有回调时，直接调用 `make` 即可。若要处理一张新图，按当前任务选择一种输入。
 
 ```bash
-./scripts/motion setup-model
+./scripts/motion install
 ./scripts/motion make --image courier.png --kind animal --job runs/my-film --auto
-```
-
-手边已有角色 SVG，可以直接导入。人物挥手示例另外给肩、肘、手腕加了角度关键帧。
-
-```bash
 ./scripts/motion make --svg assets/cast/wayfinder.svg --kind human \
   --take examples/mountain-greeting/take.json --job runs/greeting --auto
-
-./scripts/motion make --demo --kind object --job runs/compass
 ```
 
-要让支持 Agent Skills 的客户端发现它，将本仓库作为名为 `unlimited-motion` 的技能目录放入客户端的技能搜索路径。Codex 本地目录也可以用符号链接，后续更新同一份仓库即可。
-
-```bash
-mkdir -p "${CODEX_HOME:-$HOME/.codex}/skills"
-ln -s "$PWD" "${CODEX_HOME:-$HOME/.codex}/skills/unlimited-motion"
-```
-
-## 在 Mac 上跑一次真正的模型推理
-
-在 macOS 15 及以上的 Apple Silicon Mac 上双击 [Run-Metal.command](Run-Metal.command)。首次需要 `python3`、`uv` 或 Python 3.12，以及 FFmpeg 和 librsvg；用 Homebrew 可以一次安装 `brew install python uv ffmpeg librsvg`。脚本会新建独立环境、安装锁定哈希的 MLX 依赖、校验权重，用 [浮标 PNG](examples/metal-buoy/buoy.png) 做一次全新的推理，再输出 2 秒的 MP4。打开终端末尾打印的任务目录，可以对照 `reference.png`、`actor.svg`、`film.mp4` 和 `state.json`。
-
-在自己的图片上复测，执行以下命令。第一次生成后，省略 `--fresh` 可以复用同一模型生成的 SVG。
-
-```bash
-./scripts/motion setup-model --backend metal
-./scripts/motion make --backend metal --image courier.png --kind animal --fresh --auto --job runs/my-first-metal-take
-```
+`doctor` 只检查依赖和设备可见性。`install` 会把测试 SVG 编码成 H.264 再解码一帧。每次显式验收都用浮标做一次全新推理，复用已下载的权重。普通制片请求直接处理用户的输入，已有的同图结果可以复用。要测一次强制重新生成的样片，可由 Agent 运行 [Metal 验收示例](Run-Metal.command)。
 
 Mac 默认使用 `unlimited-svg-mlx==0.1.0` 加载百度原始 BF16 checkpoint，权重文件为 6,672,547,088 字节。模型安装器从固定版本的 ModelScope 或 Hugging Face 拉取，支持断点续传，用 SHA-256 校验权重、配置和 tokenizer。第一次需要联网，之后可以离线推理。安装器会自动识别参考工作台的标准模型缓存。已有原始权重也可以指定目录，项目就地校验并读取：
 
@@ -97,7 +64,7 @@ Mac 默认使用 `unlimited-svg-mlx==0.1.0` 加载百度原始 BF16 checkpoint�
 
 `state.json` 的 `actor` 记录模型仓库、修订号、精度、输入和输出 SHA-256。一次全新且成功的 Metal 推理还会记录 `device: metal-gpu`、`cache_hit: false`、模型加载和生成各自的秒数。使用缓存时记录 `cache_hit: true`。看不到 GPU、权重不符或模型生成失败时，命令报错退出。原有的狐狸、人形样片使用手绘 SVG；本文所列的 6.6 秒仅含渲染和编码。目前尚无本项目在真机上完成 BF16 推理的实测耗时。
 
-Mac 上也可显式指定原来的 `--backend mlx` 使用社区 4-bit 适配器。x86-64 Linux 的 BF16 NVIDIA GPU 继续使用 `--backend cuda`。模型默认安装至 `.models/`，可设置 `UNLIMITED_MOTION_HOME`。参考 [Apple Silicon 工作台](https://github.com/Ziang-Chen/ultimate-svg-metal/tree/c5c8f43c6b90c243e1279d1fac85f82388234723)、[MLX 推理库](https://github.com/Anionex/unlimited-svg-mlx/tree/v0.1.0) 和[百度模型卡](https://huggingface.co/baidu/Unlimited-SVG)。
+Mac 上也可显式指定原来的 `--backend mlx` 使用社区 4-bit 适配器。x86-64 Linux 的 BF16 NVIDIA GPU 继续使用 `--backend cuda`。新安装默认写入用户缓存（macOS 的 `~/Library/Caches/unlimited-motion`，Linux 的 `~/.cache/unlimited-motion`，支持 `XDG_CACHE_HOME`）。已有可写的 `.models/` 安装继续复用；宿主可用 `UNLIMITED_MOTION_HOME` 指定位置。参考 [Apple Silicon 工作台](https://github.com/Ziang-Chen/ultimate-svg-metal/tree/c5c8f43c6b90c243e1279d1fac85f82388234723)、[MLX 推理库](https://github.com/Anionex/unlimited-svg-mlx/tree/v0.1.0) 和[百度模型卡](https://huggingface.co/baidu/Unlimited-SVG)。
 
 ## 动作为什么连得起来
 

@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
+from .runtime import model_venv
 from .io import ROOT, read_json, write_json
 
 REVISION = "b639846504cd82058351bd2db65da17c4a848b6c"
@@ -137,14 +138,7 @@ def runtime(home):
     env = home / "venv"
     py = env / "bin/python"
     lock = PACKAGE / "requirements.lock"
-    if not py.is_file():
-        interpreter = shutil.which("python3.12")
-        if interpreter:
-            subprocess.run([interpreter, "-m", "venv", str(env)], check=True)
-        elif shutil.which("uv"):
-            subprocess.run(["uv", "venv", "--python", "3.12", str(env)], check=True)
-        else:
-            raise ValueError("Metal requires Python 3.12 or uv. On macOS: brew install uv")
+    model_venv(env)
     subprocess.run([str(py), "-m", "ensurepip"], check=True)
     cmd = [str(py), "-m", "pip", "--disable-pip-version-check", "install",
            "--timeout", "90", "--retries", "3"]
@@ -160,7 +154,7 @@ def runtime(home):
 
 def install(home, weights_dir=None):
     if not gpu_available():
-        raise RuntimeError("No Metal GPU visible to this process. Run on an Apple Silicon Mac in a local desktop session.")
+        raise RuntimeError("The skill host cannot access a Metal GPU. Local image inference needs GPU access in this process.")
     borrowed = Path.home() / "Library/Caches/unlimited-svg-mac" / REVISION
     files = manifest()
     if weights_dir is None and all((borrowed / name).is_file() for name in files):

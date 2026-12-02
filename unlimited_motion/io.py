@@ -4,6 +4,7 @@ import json
 import math
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -85,7 +86,11 @@ def viewbox(root):
 def raster(data, width, height):
     from PIL import Image
 
-    args = ["rsvg-convert", "-w", str(width), "-h", str(height)]
-    result = subprocess.run(args, input=data, stdout=subprocess.PIPE, check=True)
-    with Image.open(io.BytesIO(result.stdout)) as im:
+    if shutil.which("rsvg-convert"):
+        args = ["rsvg-convert", "-w", str(width), "-h", str(height)]
+        png = subprocess.check_output(args, input=data)
+    else:
+        from resvg_py import svg_to_bytes
+        png = svg_to_bytes(svg_string=data.decode("utf-8"), width=width, height=height)
+    with Image.open(io.BytesIO(png)) as im:
         return im.convert("RGBA")

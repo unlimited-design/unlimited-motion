@@ -14,6 +14,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from .actor import Actor
 from .io import read_json, raster, svg_tree, viewbox
+from .runtime import ffmpeg_executable
 from .score import Score, asset_path
 
 W,H=960,540
@@ -239,7 +240,7 @@ def encode(stage,target,fps,audio=False):
     w,h=stage.size
     with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
         tmp=Path(tmp)
-        cmd=["ffmpeg","-hide_banner","-loglevel","error","-y","-f","rawvideo","-pix_fmt","rgb24","-s",f"{w}x{h}","-r",str(fps),"-i","pipe:0"]
+        cmd=[ffmpeg_executable(),"-hide_banner","-loglevel","error","-y","-f","rawvideo","-pix_fmt","rgb24","-s",f"{w}x{h}","-r",str(fps),"-i","pipe:0"]
         if audio:
             synth(tmp/"audio.wav",frames/fps,stage.spec.get("beacon"))
             cmd+=["-i",str(tmp/"audio.wav"),"-c:a","aac","-b:a","96k"]

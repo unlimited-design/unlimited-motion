@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from . import metal
+from . import metal, runtime
 from .io import ROOT, digest, svg_tree, write_json, read_json, atomic
 
 MODELS = {
@@ -28,7 +28,13 @@ def native():
 
 
 def model_home():
-    return Path(os.environ.get("UNLIMITED_MOTION_HOME", ROOT / ".models")).resolve()
+    legacy = ROOT / ".models"
+    if not os.environ.get("UNLIMITED_MOTION_HOME") and any(
+        (legacy / engine / name).exists()
+        for engine in MODELS for name in ("ready.json", "weights", "venv")
+    ) and os.access(legacy, os.W_OK):
+        return legacy
+    return runtime.cache_home()
 
 
 def ready(home, backend):
@@ -57,12 +63,7 @@ def setup(backend=None, weights_dir=None):
 def install(home,backend,repo,rev):
     env = home / "venv"
     py = env / "bin/python"
-    if not py.exists():
-        runtime = shutil.which("python3.12") or (shutil.which("python3.11") if backend == "mlx" else None)
-        if runtime:
-            subprocess.run([runtime, "-m", "venv", str(env)], check=True)
-        else:
-            subprocess.run(["uv", "venv", "--seed", "--python", "3.12", str(env)], check=True)
+    runtime.model_venv(env, allow_311=backend == "mlx")
     deps = ["mlx-vlm==0.8.1", "pillow", "huggingface_hub"] if backend == "mlx" else [
         "torch==2.6.0","torchvision==0.21.0","transformers==4.46.3","tokenizers==0.20.3",
         "safetensors==0.8.0","pillow==13.0.0","einops==0.8.2","addict==2.4.0",

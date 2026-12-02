@@ -1,14 +1,14 @@
 # unlimited-motion
 
-给一张角色 PNG，Mac 版会调用百度 Unlimited-SVG 的 BF16 权重，在本机 Metal GPU 上生成 SVG，再用这张 SVG 绑定关节、安排步伐和视线。它适合 RPG 过场、角色出场、机关演示，以及需要反复调整节奏的短片。
+unlimited-motion 是一个用对话导演二维动画的 Agent Skill。给它一张角色图，告诉它这场戏怎么演，就能把角色的表演和镜头运动编排成一段短片。每条镜头都有可编辑的工程。看完第一版，你可以让角色多犹豫半拍，也可以把镜头停在某个眼神上，再看一遍。
 
-举瓶、拉把手、递东西，可以给近侧手腕写接触轨迹。上臂和前臂保留画稿中的长度，肘在整个镜头沿同一侧弯曲。手够不到时，渲染会指出具体时刻和差距，方便调整站位。手里已经握住的道具可跟随手的图层转动。[接触轨迹与分层示例](docs/format.md#握住抬起交手)
+[![Last Light 动画预览，背灯的狐狸沿山路奔向星盘](docs/media/cover.webp)](docs/media/last-light.mp4)
 
-每次预检和成片导出会附上 `staging-review.jpg`，把角色放回原场景，保留桌沿、柜台、前景道具和相机取景。分开的两条袖子可声明逐帧间距；朝镜头伸手的动作可先在三维解算，再投影到二维画面。[全身走位与遮挡](docs/format.md#全身走位与遮挡)
+*Last Light* · 狐狸背着灯，沿渡槽前的小路奔向山口。它越过路坎，脚步渐缓，远处的黄铜星盘这才亮起来。全片 12 秒，狐狸始终来自同一张分层画稿。[看有声成片](docs/media/last-light.mp4) · [看角色原画](assets/cast/courier.svg) · [看动作与镜头编排](examples/last-light/take.json)
 
 ## Sweet Dreams · 一张人像改三轮
 
-一张戴眼镜、穿粉色 T 恤、双手插袋的人像，做成了下面三段 5 秒竖屏动画。从左到右同步播放，留意听到招呼时的头部方向、肩膀跟上的时机，以及结尾的镜头。
+第一版里，男孩只是歪了一下头。第二轮设定有人从右边叫他，他先转头，肩膀晚半拍跟上。第三轮把反应收小，让镜头停下来。下面三版同步播放，可以直接看出同一张画的三种演法。
 
 ![同一角色三轮同步回放，从左到右依次为初版、向右侧头、收小幅度并锁定镜头](examples/sweet-dreams/dialogue/comparison.webp)
 
@@ -20,22 +20,18 @@
 
 这三版共用同一张 [原始 PNG](examples/sweet-dreams/input.png)、一份由人物像素生成的 [SVG](examples/sweet-dreams/contours.svg) 和 [10 骨骼绑定](examples/sweet-dreams/rig.json)。下载仓库后，用浏览器打开[人像绑定编辑器](examples/sweet-dreams/binding.html)，可拖动颈、肩、肘等支点，再导出自己的绑定。三版的矢量母版均由 OpenCV 几何矢量化生成。百度 Unlimited-SVG 的 Metal 入口和本次模型运行状态见[案例与复现命令](examples/sweet-dreams/README.md)。
 
-## 其他角色的骨骼和成片
+## 样片与可编辑工程
 
 | 角色 | 人物与动作绑定 | 视频 |
 | --- | --- | --- |
 | 信使狐狸 · 穿过山口 | [角色 SVG](assets/cast/courier.svg) · [骨骼 JSON](examples/last-light/rig.json) · [离线编辑器](examples/last-light/binding.html) · [绑定报告](examples/last-light/binding-report.json) | [12 秒有声成片](docs/media/last-light.mp4) · [动作预检](docs/media/action-check.mp4) |
 | 山口行礼 · 人物挥手 | [角色 SVG](assets/cast/wayfinder.svg) · [骨骼 JSON](examples/mountain-greeting/rig.json) · [离线编辑器](examples/mountain-greeting/binding.html) · [绑定报告](examples/mountain-greeting/binding-report.json) | [5 秒人物成片](docs/media/mountain-greeting.mp4) · [动作预检](examples/mountain-greeting/action-check.mp4) |
 
-![Last Light · 信使狐狸穿过山口，抵达黄铜星盘](docs/media/cover.webp)
-
-在 *Last Light* 里，狐狸背着灯穿过渡槽前的小路。走近山口时，一根挂旗的石柱从镜头前掠过。狐狸越过路坎，收步，抬头，远处的黄铜星盘才亮起来。整段只使用一张狐狸母版。片中角色、风景与乐句均为本仓库原创。内置示例使用手绘分层 SVG，方便没有模型权重的机器复现。
-
-默认先交一段动作预检。左边看轮廓，右边看同一时刻的关节，两边共用成片的表演曲线。足尖在地面上滑、提灯绕着错误的点打转、角色抬头时脖子断开，都适合在这里修。打开生成的 `binding.html` 拖动支点，导出新绑定即可复看。选择 `--auto` 则直接交片。
+两段样片均使用手绘分层 SVG。可以对照成片与动作预检，看画出来的角色如何随骨架运动。下载工程后，用浏览器打开绑定编辑器即可调整关节位置。
 
 ## 新环境第一次使用
 
-将仓库安装到客户端的技能目录后，可以直接说「用这张 PNG 做五秒动画，直接给我成片」。Agent 调用同一个入口准备依赖、处理这张图、导出 MP4。已有 SVG 可以直接渲染，无需下载推理权重。
+将仓库安装到客户端的技能目录后，可以直接说「用这张 PNG 做五秒动画，直接给我成片」。Agent 调用同一个入口准备依赖、处理这张图、导出 MP4。PNG 和 JPEG 可通过百度 Unlimited-SVG 在本地转成角色母版。已有 SVG 可以直接渲染，无需下载推理权重。
 
 | 安装方式 | 什么时候准备本地推理 |
 | --- | --- |
@@ -73,6 +69,8 @@ Mac 上也可显式指定原来的 `--backend mlx` 使用社区 4-bit 适配器�
 **画序也是角色设定的一部分。** 四条腿的远近关系、背包压在哪一层、灯从哪条带子垂下，都存进角色母版。手工分层的部件用刚性父子变换，能保持道具和扣环的形状。面对没有语义标签的模型 SVG，运行时会估算轮廓和足底，给附近骨段分配变形权重。转轴锁不准时，可以明确指定；要让一条被遮住的胳膊大幅挥出，分层补画会比拉伸轮廓自然。
 
 **一次遮挡可以完成一次过场。** 远山、渡槽、路面和近处的旗杆位于不同深度。相机向右走时，旗杆先掠过，山脊只挪了一点。观众凭这种相对速度就能感到自己穿过了山口。预先摆好地标和揭示时机，同一条相机曲线便能从赶路过渡到抵达。相邻节拍共享位置和速度，起跳、收步与停镜各自有连续的轨迹。
+
+角色需要拿起道具或从前景后方经过时，可以在场景里逐帧检查接触与遮挡。[手与道具的接触](docs/format.md#握住抬起交手) · [全身走位与遮挡](docs/format.md#全身走位与遮挡)
 
 ## 与 Seedance 类视频生成怎样取舍
 

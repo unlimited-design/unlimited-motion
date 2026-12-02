@@ -11,7 +11,7 @@ from .actor import prepare_reference
 from .autobind import fit
 from .editor import editor
 from .io import ROOT, atomic, digest, read_json, svg_tree, write_json
-from .render import Stage, encode
+from .render import Stage, encode, staging_sheet
 from .rig import check_rig, preset
 from .score import Score, asset_path
 
@@ -93,10 +93,15 @@ def check(job):
         with tempfile.TemporaryDirectory(dir=job) as scratch:
             movie=Path(scratch)/"action-check.mp4"
             result=encode(stage,movie,12)
+            sheet=Path(scratch)/"staging-review.jpg"
+            ratio=min(1, 480/stage.spec["width"], 480/stage.spec["height"])
+            size=tuple(max(1, round(stage.spec[k]*ratio)) for k in ("width","height"))
+            staging_sheet(Stage(job,size),sheet)
             editor(job)
             if fingerprint(job)!=snapshot:
                 raise ValueError("Job changed during preview. Run check again.")
             movie.replace(job/"action-check.mp4")
+            sheet.replace(job/"staging-review.jpg")
         state=read_json(job/"state.json")
         state.update(stage="awaiting-review", reviewed_inputs=snapshot,preview=result)
         write_json(job/"state.json",state)
@@ -114,9 +119,12 @@ def finish(job,approve=False,auto=False):
         with tempfile.TemporaryDirectory(dir=job) as scratch:
             movie=Path(scratch)/"film.mp4"
             result=encode(stage,movie,stage.spec["fps"],stage.spec.get("audio")=="score")
+            sheet=Path(scratch)/"staging-review.jpg"
+            staging_sheet(stage,sheet)
             if fingerprint(job)!=snapshot:
                 raise ValueError("Job changed during export. Rerender before using the film.")
             movie.replace(job/"film.mp4")
+            sheet.replace(job/"staging-review.jpg")
         result["stage_and_encode_seconds"]=round(time.perf_counter()-start,3)
         state.update(stage="complete",film_inputs=snapshot,mode="auto" if auto else "approved",film=result)
         write_json(job/"state.json",state)

@@ -47,6 +47,17 @@ class Score:
             if not all(map(math.isfinite,y)) or (k=="zoom" and min(y)<=0):
                 raise ValueError(f"Invalid {k} track")
             self.curves[k]=make_curve(self.times,y)
+        self.clearances = []
+        for rule in spec.get("clearances", []):
+            bones, radii = rule["bones"], rule["radii"]
+            gap = rule.get("gap", 0)
+            start, stop = rule.get("during", [0, self.duration])
+            if (len(bones) != 2 or not all(isinstance(b, str) for b in bones)
+                    or bones[0] == bones[1] or len(radii) != 2
+                    or not all(math.isfinite(n) and n >= 0 for n in (*radii, gap))
+                    or not 0 <= start <= stop <= self.duration):
+                raise ValueError("Invalid silhouette clearance rule")
+            self.clearances.append((tuple(bones), tuple(radii), gap, start, stop))
         self.channels={}
         for name, keys in spec.get("bone_tracks",{}).items():
             if not keys or any(len(p)!=2 or not all(map(math.isfinite,p)) for p in keys):

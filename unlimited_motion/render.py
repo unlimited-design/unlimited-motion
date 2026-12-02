@@ -61,6 +61,8 @@ class Stage:
         height=math.ceil(max(200 if check else self.actor_height*max_zoom,1)*self.r*1.35)
         self.actor=Actor((directory/"actor.svg").read_bytes(),read_json(directory/"rig.json"),height,matte if matte.exists() else None)
         missing=set(self.score.channels)-set(self.actor.rig["bones"])
+        for bones, _, _, _, _ in self.score.clearances:
+            missing.update(set(bones)-set(self.actor.rig["bones"]))
         if missing:
             raise ValueError(f"Unknown bone tracks: {sorted(missing)}")
         if not check:
@@ -126,7 +128,7 @@ class Stage:
             self.signal(canvas,screen(beacon["x"],beacon["y"]),smooth((t-beacon["time"])/beacon["rise"]),t,z)
         scale=self.actor_height*z*self.r/self.actor.size[1]
         pos=g-np.array([self.actor.size[0]*.5,self.actor.size[1]*spec["foot_anchor"]])*scale-[0,q["lift"]*self.r*z]
-        self.actor.draw(canvas,pos,scale,travel,t,q["gesture"],offsets=self.score.angles(t),wrist=self.score.wrist_at(t))
+        self.actor.draw(canvas,pos,scale,travel,t,q["gesture"],offsets=self.score.angles(t),wrist=self.score.wrist_at(t),clearances=self.score.clearances)
         for item in self.layers:
             if item[0].get("front"):
                 self.plate(canvas,item,q["camera"],z)
@@ -180,7 +182,7 @@ class Stage:
             pen.line([xy(x-174,ground),xy(x+174,ground)],fill="#8b9e8c")
             pos=np.array([x*r-self.actor.size[0]*scale*.5,y*r])
             wrist = self.score.wrist_at(t)
-            self.actor.draw(canvas,pos,scale,travel,t,q["gesture"],show_pins=pins,offsets=self.score.angles(t),wrist=wrist)
+            self.actor.draw(canvas,pos,scale,travel,t,q["gesture"],show_pins=pins,offsets=self.score.angles(t),wrist=wrist,clearances=self.score.clearances)
             if pins and wrist is not None:
                 gx, gy = pos + np.array(wrist[0]) * self.actor.size * scale
                 pen.ellipse((gx-5*r, gy-5*r, gx+5*r, gy+5*r),outline="#ffd482",width=max(1,round(2*r)))
@@ -190,6 +192,25 @@ class Stage:
         pen.line([xy(30,519),xy(930,519)],fill="#506b64",width=2)
         pen.line([xy(30,519),xy(30+900*t/self.score.duration,519)],fill="#f0c788",width=3)
         return canvas.convert("RGB")
+
+
+def staging_sheet(stage, path):
+    """Sample the scene camera and all foreground plates, including frames between keys."""
+    fps = stage.spec["fps"]
+    last = max(0, round(stage.score.duration * fps) - 1)
+    indices = sorted({round(last * k / 7) for k in range(8)})
+    thumb_w = min(stage.size[0], 380)
+    thumb_h = round(thumb_w * stage.size[1] / stage.size[0])
+    columns = min(4, len(indices))
+    canvas = Image.new("RGB", (columns * thumb_w, math.ceil(len(indices)/columns) * (thumb_h+22)), "#20342f")
+    pen = ImageDraw.Draw(canvas)
+    for cell, index in enumerate(indices):
+        timecode = index / fps
+        shot = stage.frame(timecode).resize((thumb_w, thumb_h), Image.Resampling.LANCZOS)
+        x, y = (cell % columns)*thumb_w, (cell // columns)*(thumb_h+22)
+        canvas.paste(shot, (x,y))
+        pen.text((x+6,y+thumb_h+3), f"{timecode:.2f} s", fill="#f3ead3")
+    canvas.save(path, quality=90)
 
 
 def ordered_frames(stage,frames,fps):

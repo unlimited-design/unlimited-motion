@@ -6,6 +6,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageOps, ImageDraw
 
 from .io import local, raster, svg_tree, viewbox
+from .staging import Capsule, require_gap
 from .rig import check_rig, mapped, poses
 
 STATIC = {"defs","title","desc","metadata","style"}
@@ -102,8 +103,17 @@ class Actor:
         xx,yy=np.meshgrid(self.xs,self.ys)
         self.points=np.stack([xx,yy],axis=-1).reshape(-1,2)
 
-    def draw(self, canvas, pos, scale, travel, t, gesture, show_pins=False, offsets=None, wrist=None):
+    def draw(self, canvas, pos, scale, travel, t, gesture, show_pins=False, offsets=None, wrist=None, clearances=()):
         mats,pins=poses(self.rig,self.size,travel,t,gesture,offsets,wrist)
+        for names, radii, gap, start, stop in clearances:
+            if start <= t <= stop:
+                pair = []
+                for name, radius in zip(names, radii):
+                    a,b = pins[name]
+                    pair.append(Capsule(mapped(mats[name], a), mapped(mats[name], b), radius*self.size[1]))
+                require_gap([pair[0]], [pair[1]], gap*self.size[1],
+                            label=" / ".join(names), time=t)
+
         if self.mode=="cutout-fk":
             for bone, tile, (l,u,r,b) in self.groups:
                 m=mats[bone]

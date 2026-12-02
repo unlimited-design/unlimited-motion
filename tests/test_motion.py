@@ -111,6 +111,8 @@ class WorkflowTests(unittest.TestCase):
             finish(job,approve=True)
         self.assertTrue(check(job).is_file())
         self.assertTrue((job/"binding.html").is_file())
+        with Image.open(job/"staging-review.jpg") as sheet:
+            self.assertEqual(sheet.format,"JPEG")
         rig=read_json(job/"rig.json")
         rig["amplitude"]=.7
         write_json(job/"rig.json",rig)

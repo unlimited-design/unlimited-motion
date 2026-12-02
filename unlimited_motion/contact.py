@@ -1,6 +1,6 @@
 """Planar two-link poses in a single coordinate space (positive y down)."""
 from dataclasses import dataclass
-from math import atan2, cos, hypot, isfinite, radians, sin, sqrt
+from math import atan2, cos, degrees, hypot, isfinite, radians, sin, sqrt
 
 
 @dataclass(frozen=True)
@@ -54,3 +54,43 @@ def attachment_origin(contact, local_grip, scale, angle):
     gx, gy = local_grip
     return (contact[0] - scale * (gx * cos(a) - gy * sin(a)),
             contact[1] - scale * (gx * sin(a) + gy * cos(a)))
+
+
+@dataclass(frozen=True)
+class GripFrame:
+    """Rigid map from hand artwork into the scene. Reflection precedes rotation."""
+    origin: tuple
+    angle: float
+    scale: float = 1.0
+    mirror: bool = False
+
+    def point(self, local):
+        x, y = local
+        if self.mirror:
+            x = -x
+        a = radians(self.angle)
+        return (self.origin[0] + self.scale * (x*cos(a) - y*sin(a)),
+                self.origin[1] + self.scale * (x*sin(a) + y*cos(a)))
+
+    @classmethod
+    def fit(cls, local_pair, scene_pair, *, scale=1.0, mirror=False, tolerance=0.01):
+        """Pin the heel and orient the pad toward its surface without resizing the hand.
+
+        tolerance is measured in scene units. Conflicting contacts need a different
+        hand pose or blocking, so report the separation error to the caller.
+        """
+        (x0, y0), (x1, y1) = local_pair
+        (px, py), (qx, qy) = scene_pair
+        if not all(isfinite(v) for v in (x0,y0,x1,y1,px,py,qx,qy,scale,tolerance)) or scale <= 0 or tolerance < 0:
+            raise ValueError("Grip coordinates must be finite with positive scale and nonnegative tolerance")
+        flip = -1 if mirror else 1
+        dx, dy = flip*(x1-x0), y1-y0
+        lx, ly = qx-px, qy-py
+        rest, requested = hypot(dx,dy)*scale, hypot(lx,ly)
+        if min(rest, requested) < 1e-9:
+            raise ValueError("Use two distinct grip landmarks")
+        if abs(rest-requested) > tolerance:
+            raise ValueError(f"Grip landmarks disagree by {abs(rest-requested):.3f} scene units")
+        angle = degrees(atan2(ly,lx) - atan2(dy,dx))
+        origin = attachment_origin((px,py), (flip*x0,y0), scale, angle)
+        return cls(origin, angle, scale, mirror)

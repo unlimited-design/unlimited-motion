@@ -13,7 +13,8 @@ from unlimited_motion import backend
 from unlimited_motion.actor import Actor, prepare_reference
 from unlimited_motion.autobind import fit
 from unlimited_motion.io import ROOT, read_json, write_json, svg_tree
-from unlimited_motion.rig import mapped, poses, preset
+from unlimited_motion.rig import check_rig, mapped, poses, preset
+from unlimited_motion.render import Stage
 from unlimited_motion.score import Score
 from unlimited_motion.workflow import prepare, check, finish, locked
 
@@ -124,6 +125,30 @@ class WorkflowTests(unittest.TestCase):
         with locked(job),self.assertRaisesRegex(ValueError,"Another render"):
             check(job)
         self.assertTrue(finish(job,auto=True).exists())
+
+    def test_portrait_camera_matches_center_crop_and_upper_body_rig(self):
+        case = ROOT / "examples/sweet-dreams"
+        rig = read_json(case / "rig.json")
+        check_rig(rig)
+        without_head = copy.deepcopy(rig)
+        del without_head["bones"]["head"]
+        with self.assertRaises(ValueError):
+            check_rig(without_head)
+        data = read_json(case / "take.json")
+        data.update(width=108, height=144)
+        data["layers"] = [{"asset": "plate.svg", "depth": .3}]
+        write_json(self.take, data)
+        subject = self.dir / "subject.svg"
+        subject.write_bytes(RAW)
+        job = prepare(self.dir / "portrait", "human", svg=subject, take=self.take, rig=case / "rig.json")
+        portrait = Stage(job)
+        wide = Stage(job, size=(256,144))
+        # Camera and joint motion must use identical world coordinates in both framings.
+        for t in (0, 1.45):
+            crop = wide.frame(t).crop((74,0,182,144))
+            error = np.abs(np.asarray(crop,dtype=float)-np.asarray(portrait.frame(t),dtype=float))
+            self.assertLess(error.mean(),.12)
+        self.assertFalse(np.array_equal(portrait.frame(0), portrait.frame(1.45)))
 
     def test_change_during_export_preserves_delivered_movie(self):
         job=prepare(self.dir/"race","object",take=self.take)

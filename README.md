@@ -6,6 +6,8 @@
 
 [狐狸信使 · 12 秒有声成片](docs/media/last-light.mp4) · [同一段表演的动作预检](docs/media/action-check.mp4) · [山口行礼 · 5 秒人形样片](docs/media/mountain-greeting.mp4)
 
+[Sweet Dreams · 用一张真实人像做 3:4 半身动画](examples/sweet-dreams/README.md) · [骨骼预览](examples/sweet-dreams/contour-joints.mp4)
+
 ## 看一次，再决定
 
 在 *Last Light* 里，狐狸背着灯穿过渡槽前的小路。走近山口时，一根挂旗的石柱从镜头前掠过。狐狸越过路坎，收步，抬头，远处的黄铜星盘才亮起来。整段只使用一张狐狸母版。片中角色、风景与乐句均为本仓库原创。内置示例使用手绘分层 SVG，方便没有模型权重的机器复现。

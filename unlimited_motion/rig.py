@@ -51,7 +51,10 @@ def check_rig(rig):
         if b["start"] == b["end"]:
             raise ValueError(f"Zero length bone {name}")
         known.add(name)
-    if not (set(preset(rig["kind"])["bones"]) - {"forearm","hand"}) <= known:
+    required = set(preset(rig["kind"])["bones"]) - {"forearm","hand"}
+    if rig["kind"] == "human" and rig.get("framing") == "upper-body":
+        required = {"body", "head", "arm", "arm_far"}
+    if not required <= known:
         raise ValueError("This rig is missing an action joint")
     if not 0.05 <= rig["stride"] <= 2 or not 0 <= rig["amplitude"] <= 2:
         raise ValueError("Invalid stride or amplitude")

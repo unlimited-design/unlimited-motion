@@ -30,8 +30,9 @@ class Score:
         for k in ("width","height","fps"):
             if type(spec[k])!=int or spec[k]<1:
                 raise ValueError(f"Invalid {k}")
-        if spec["width"]%2 or spec["height"]%2 or spec["width"]*9!=spec["height"]*16:
-            raise ValueError("Use an even 16:9 video size")
+        w, h = spec["width"], spec["height"]
+        if w % 2 or h % 2 or (w * 9 != h * 16 and w * 4 != h * 3):
+            raise ValueError("Use an even 16:9 or 3:4 video size")
         if not (0<spec["actor_height"]<=500 and 0<=spec["foot_anchor"]<=1 and math.isfinite(spec["ground"])):
             raise ValueError("Invalid actor placement")
         if not spec["layers"] or any(not math.isfinite(l["depth"]) for l in spec["layers"]):

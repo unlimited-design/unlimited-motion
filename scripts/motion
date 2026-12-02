@@ -5,7 +5,8 @@ py=${MOTION_PYTHON:-python3}
 if [ -z "${MOTION_PYTHON:-}" ]; then
   if [ -x "$root/.venv/bin/python" ]; then
     py="$root/.venv/bin/python"
-  elif [ -x "${UNLIMITED_MOTION_HOME:-$root/.models}/metal/venv/bin/python" ]; then
+  elif [ -f "${UNLIMITED_MOTION_HOME:-$root/.models}/metal/ready.json" ] &&
+       [ -x "${UNLIMITED_MOTION_HOME:-$root/.models}/metal/venv/bin/python" ]; then
     py="${UNLIMITED_MOTION_HOME:-$root/.models}/metal/venv/bin/python"
   fi
 fi

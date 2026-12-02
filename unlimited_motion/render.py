@@ -51,7 +51,8 @@ class Stage:
         self.score=Score(self.spec)
         self.check=check
         self.size=size or (self.spec["width"],self.spec["height"])
-        self.r=self.size[0]/W
+        self.r=self.size[1]/H
+        self.viewport_x=(W-self.size[0]/self.r)/2
         self.layers=[]
         self.actor_height=self.spec["actor_height"]
         matte=directory/"matte.png"
@@ -76,12 +77,12 @@ class Stage:
                         tile=tile.convert("RGB")
                     self.layers.append((layer,tile,scale,np.array(box[:2]),opaque))
         rng=random.Random(self.spec["seed"])
-        self.motes=[(rng.uniform(-50,1800),rng.uniform(185,424),rng.uniform(.6,1.7),rng.uniform(0,6.28)) for _ in range(65)]
+        self.motes=[(rng.uniform(-50,1800),rng.uniform(185,424),rng.uniform(.6,1.7),rng.uniform(0,6.28)) for _ in range(65)] if self.spec.get("motes",True) else []
 
     def plate(self,canvas,item,camera,zoom):
         layer,im,s,origin,opaque=item
         # Invert a single camera in world coordinates; depth affects translation only.
-        offset=PIVOT*(1-1/zoom)+np.array([camera*layer["depth"],0.])
+        offset=PIVOT*(1-1/zoom)+np.array([camera*layer["depth"] + self.viewport_x/zoom,0.])
         ratio=s/(self.r*zoom)
         # Transform only the visible extent. Most layers are short horizontal strips.
         shift=offset*s-origin
@@ -108,12 +109,13 @@ class Stage:
             if not item[0].get("front"):
                 self.plate(canvas,item,q["camera"],z)
         def screen(x,y):
-            return (PIVOT+(np.array([x-q["camera"],y])-PIVOT)*z)*self.r
+            return (PIVOT+(np.array([x-q["camera"],y])-PIVOT)*z-[self.viewport_x,0])*self.r
         pen=ImageDraw.Draw(canvas)
         g=screen(q["x"],spec["ground"])
         shadow=max(.25,1-q["lift"]/125)
         wide=self.actor_height*.48*shadow*z*self.r
-        pen.ellipse((g[0]-wide,g[1]-4*self.r,g[0]+wide,g[1]+4*self.r),fill="#a58d70")
+        if spec.get("ground_shadow",True):
+            pen.ellipse((g[0]-wide,g[1]-4*self.r,g[0]+wide,g[1]+4*self.r),fill="#a58d70")
         for x,y,r,p in self.motes:
             px,py=screen(x+9*math.sin(.8*t+p),y+5*math.cos(t*.7+p))
             if 0<px<self.size[0]:

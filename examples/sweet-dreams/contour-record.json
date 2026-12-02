@@ -1,0 +1,22 @@
+{
+  "vectorizer": "OpenCV colour mesh fitted to the supplied pixels",
+  "model_inference": false,
+  "files_sha256": {
+    "input.png": "13d80aba0fc3ac903c50f2bfffcbc3f7b8b6c00d4a41c719acfec87b4b2574e2",
+    "subject.png": "6835963197e17fdf233a979b97203699861522473b0dff9c02776cc21ae70c37",
+    "contours.svg": "74f0dc8dc28cb0ce25b8dd9f1986b1267d3500274610ea4e4d4cfdc2cecd156e",
+    "rig.json": "77f8c8b2106f73fe88580818a2bed979d9255a65dc5e1b2ec125d8ac5eefcc01",
+    "take.json": "c134f8d95dc9758c735442e55153680c2d8c71c623fbbc71a0496aaaf2aea8f6",
+    "studio.svg": "edfb8c7ef1eff4a9545c061caba7f91451ce947e8f22a3f72934c62c2c601ae9",
+    "contour-preview.mp4": "cce6cc24150fd3a6826921e03a7b12b71e353ba27b949238f08c442daedfc6a1",
+    "contour-joints.mp4": "935471121d59658f7522372a46847cd84c0581e55462ef10a86406ca1aa26c17"
+  },
+  "binding": "weighted-mesh",
+  "film": {
+    "width": 720,
+    "height": 960,
+    "fps": 24,
+    "frames": 120,
+    "duration": 5.0
+  }
+}

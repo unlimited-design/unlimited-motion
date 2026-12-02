@@ -1,0 +1,51 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Unlimited Motion · 绑定台</title>
+<style>
+:root{color-scheme:dark;font:16px/1.6 system-ui,sans-serif;color:#e9e4d3;background:#14292e}*{box-sizing:border-box}body{max-width:1100px;margin:0 auto;padding:4vw}header{display:flex;align-items:baseline;gap:1.2em;border-bottom:1px solid #526764}h1{font:400 clamp(30px,5vw,60px)/1.1 Georgia,serif;color:#f3d49e;margin:.5em 0}main{display:grid;grid-template-columns:3fr 2fr;gap:32px;margin:38px 0}svg{width:100%;height:100%;max-height:65vh;background:#20383d;border:1px solid #506863;touch-action:none}label,small{display:block;margin:12px 0;color:#becdc0}select,input,button{font:inherit;color:inherit;border:1px solid #698078;background:#20393c;padding:8px 12px;border-radius:4px;max-width:100%}button{background:#edca8c;color:#213a3b;cursor:pointer}.pair{display:flex;gap:10px}.pair input{width:90px}line,circle{vector-effect:non-scaling-stroke}circle{cursor:grab}h2{font-size:20px}code{color:#f1ce91}@media(max-width:680px){main{grid-template-columns:1fr}}
+</style>
+<header><h1>Unlimited Motion</h1><span>动作绑定台</span></header>
+<main><svg id="canvas" role="img" aria-label="角色原画与可拖动骨架"><image id="art" href="data:image/png;base64,__ART__" preserveAspectRatio="none"/><g id="joints"></g></svg>
+<section><h2>调整关节</h2><p>拖动圆点调整支点，拖动末端调整骨段方向。坐标相对于角色画幅。</p>
+<label>骨段 <select id="bone"></select></label><label>控制点 <select id="point"><option value="start">支点</option><option value="end">末端</option></select></label>
+<div class="pair"><label>X <input id="px" type="number" min="0" max="1" step=".001"></label><label>Y <input id="py" type="number" min="0" max="1" step=".001"></label></div>
+<button id="save">导出 rig.json</button><small>用导出的文件替换本次任务的 <code>rig.json</code>，再运行 <code>motion check</code> 复看动作。</small></section></main>
+<script>
+const rig=__RIG__, ns="http://www.w3.org/2000/svg", width=1000*__ASPECT__;
+const el=id=>document.getElementById(id);
+const canvas=el('canvas'), group=el('joints'), bone=el('bone'), point=el('point');
+canvas.setAttribute("viewBox",[-70,-70,width+140,1140].join(' '));
+el('art').setAttribute('width',width);el('art').setAttribute('height',1000);
+for(const key of Object.keys(rig.bones))bone.add(new Option(key,key));
+let drag=false;
+function node(tag,attrs){let n=document.createElementNS(ns,tag);for(let [k,v] of Object.entries(attrs))n.setAttribute(k,v);group.append(n);return n}
+function paint(){
+ group.replaceChildren();
+ for(const [key,b] of Object.entries(rig.bones)){
+  let [x,y]=b.start,[u,v]=b.end;
+  node('line',{x1:x*width,y1:y*1000,x2:u*width,y2:v*1000,stroke:key===bone.value?'#ffce83':'#66d6c0','stroke-width':2});
+ }
+ for(const [key,b] of Object.entries(rig.bones)){
+  for(const side of ['end','start']){
+   const p=b[side],active=key===bone.value&&side===point.value;
+   let n=node('circle',{cx:p[0]*width,cy:p[1]*1000,r:active?13:9,fill:active?'#ffda97':side==='start'?'#9ce2cb':'#2f6868',stroke:'#213a3b','stroke-width':1});
+   n.onpointerdown=e=>{e.preventDefault();bone.value=key;point.value=side;drag=true;canvas.setPointerCapture(e.pointerId);paint()};
+  }
+ }
+ let p=rig.bones[bone.value][point.value];el('px').value=p[0];el('py').value=p[1];
+}
+function update(x,y){
+ if(!Number.isFinite(x)||!Number.isFinite(y))return;
+ const b=rig.bones[bone.value], side=point.value, prev=b[side];
+ let p=[x,y].map(v=>Math.round(Math.max(0,Math.min(1,v))*1000)/1000);
+ b[side]=p;
+ // Keep any connected child aligned when a parent endpoint is moved.
+ if(side==='end')for(let c of Object.values(rig.bones))if(c.parent===bone.value&&c.start.every((v,i)=>v===prev[i]))c.start=[...p];
+ if(side==='start'&&b.parent){let parent=rig.bones[b.parent];if(parent.end.every((v,i)=>v===prev[i]))parent.end=[...p]}
+ paint();
+}
+canvas.onpointermove=e=>{if(drag){let p=new DOMPoint(e.clientX,e.clientY).matrixTransform(canvas.getScreenCTM().inverse());update(p.x/width,p.y/1000)}};
+canvas.onpointerup=canvas.onpointercancel=()=>{drag=false};bone.onchange=point.onchange=paint;
+el('px').onchange=el('py').onchange=()=>update(Number(el('px').value),Number(el('py').value));
+el('save').onclick=()=>{let a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(rig,null,2)],{type:'application/json'}));a.href=url;a.download='rig.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+paint();
+</script></html>

@@ -1,0 +1,18 @@
+---
+name: unlimited-motion
+description: Build a locally rendered, single-take RPG-style motion video from a reference image or SVG. Use for human, animal, or prop keypoint binding, editable character action checks, or direct export with a continuous camera. Integrates Baidu Unlimited-SVG locally through MLX on Apple Silicon or Transformers on CUDA.
+---
+
+# Unlimited Motion
+
+Work from the folder containing this file. Run its `scripts/motion` executable by absolute path when the current directory belongs to the user. Keep each take in a new user workspace directory. Locate rendered files by the job path printed by the CLI.
+
+1. Identify one principal subject, its silhouette, the destination, and the change the audience should see at arrival. Use the user's reference when supplied. For a text-only brief, draw or generate an isolated raster reference locally or with an available image tool. Preserve transparency. Use a side view facing right for quadrupeds, a readable three-quarter or frontal pose with separated feet for people, and a visible mechanical axis for props. If no image-generation service is available, author the reference with local drawing tools. Use built-in characters only when demonstrating the skill or when the user selects them.
+2. Run `scripts/motion doctor`. Install the render dependencies from the README when needed. For a new raster principal use `--image`. The command installs the matching pinned local model on first use and reuses its cached trace thereafter. Reuse a supplied SVG with `--svg`. If model setup fails, report the specific dependency or download failure and keep the requested artwork distinct from demonstration assets.
+3. Direct the take. Start from `examples/last-light/take.json`. Write a project-specific copy, change the world plates and beats to fit the brief, and set a ground contact, camera track and payoff. Independent bone angles in `bone_tracks` let a character reach, nod or salute at precise times. Read [the take and rig format](docs/format.md) for tracks, conventions, source framing and example edits.
+4. Choose `human`, `animal`, or `object`. Inspect a raster reference before binding. Supply a custom `--rig` for unusual proportions or a known mechanical pivot. The unlabelled-SVG fitter uses the silhouette and visible foot contacts. A joint hidden behind another limb may need a manual correction.
+5. Default to an action check. Run `scripts/motion make --kind animal --image fox.png --take take.json --job runs/fox`. Return the playable `action-check.mp4`, the editable `binding.html`, and any concrete concern from `binding-report.json`. Stop here for the user's direction. The preview shows the same choreography from a fixed camera alongside its joints. Foot position, attachment errors and head turns are easiest to see here.
+6. Apply requested edits in `rig.json` or `take.json`, then run `scripts/motion check --job runs/fox`. The local binding editor can export a replacement rig. Following approval of the current action check, run `scripts/motion finish --job runs/fox --approve`. Changes to the actor, matte, binding, choreography or scenery invalidate the previous review.
+7. If the user asks for 一次到底 or direct delivery, pass `--auto` to `make`. To continue an existing job in that mode use `finish --auto`. Render the MP4 without an intermediate approval step. Deliver `film.mp4` and identify the subject source, resolution, duration, and any unresolved visual limitation.
+
+Keep the master SVG, matte when present, rig, score, provenance and outputs together. For comparative cost or time claims, use the job's measured render time and distinguish it from model installation, first trace and art preparation.

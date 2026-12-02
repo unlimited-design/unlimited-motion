@@ -1,0 +1,4 @@
+interface:
+  display_name: "Unlimited Motion"
+  short_description: "Rig a vector cast and direct a continuous RPG-style film"
+  default_prompt: "Use $unlimited-motion to animate my subject in a continuous RPG scene and show me its action check."

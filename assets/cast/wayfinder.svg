@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 200">
+<g data-bone="arm_far" fill="#385966"><path d="M53 57Q40 58 37 82L26 118 36 122 55 88Z"/></g>
+<g data-bone="hind" fill="#284855"><path d="M46 100L60 104 55 150 43 154 40 137Z"/></g>
+<g data-bone="hind_shin" fill="#263c46"><path d="M45 144L55 145 52 180 60 183 58 188 39 189 41 166Z"/></g>
+<g data-bone="fore" fill="#346367"><path d="M60 104L73 100 78 148 68 153 58 129Z"/></g>
+<g data-bone="fore_shin" fill="#33484a"><path d="M66 145L80 144 77 180Q91 180 90 188L68 189Z"/></g>
+<g data-bone="body"><path fill="#bc5e39" d="M46 51Q59 45 73 53L84 106 72 121 63 115 52 124 37 116Z"/><path fill="#e49755" d="M45 50L67 49 70 62 58 81 40 93 35 86Z"/><path fill="#f9d397" d="M43 75L66 54 65 59 41 83Z"/><path fill="#346667" d="M39 103L79 96 80 102 38 109Z"/><path fill="#ecd192" d="M58 99h9v5h-9z"/></g>
+<g data-bone="head"><path fill="#eab482" d="M49 22L71 16 78 32 84 39 77 42 75 53 62 61 50 51Z"/><path fill="#33494c" d="M41 34Q34 17 48 10Q69 -1 80 21L69 31 59 27 53 47 46 44Z"/><path fill="#cf7143" d="M36 22Q44 -1 65 6Q76 9 79 16L89 22 71 26 50 30Z"/><path fill="#f5c778" d="M42 22L78 14 79 18 40 26Z"/><path fill="#3e443e" d="M71 32h4v3h-4z"/></g>
+<g data-bone="arm"><path fill="#ce7545" d="M63 60Q70 54 76 66L81 88Q82 96 75 98Q68 97 66 89L63 83Z"/></g>
+<g data-bone="forearm"><path fill="#c76d40" d="M68 88Q71 82 77 86L88 100 91 108 82 113 73 104Z"/><path fill="#375257" d="M77 100L87 96 92 107 81 111Z"/></g>
+<g data-bone="hand"><path fill="#f2bf88" d="M83 106L91 105 95 110 94 116 89 121 83 120 80 115Z"/></g>
+</svg>

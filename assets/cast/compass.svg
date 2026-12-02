@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 150">
+<g data-bone="body"><path fill="#214953" stroke="#d9b775" stroke-width="4" d="M60 12L95 45 102 87 60 130 18 87 25 45Z"/><circle cx="60" cy="63" r="31" fill="#326563" stroke="#edc783" stroke-width="4"/><circle cx="60" cy="63" r="23" fill="none" stroke="#85a79a"/><path fill="#dfb46e" d="M53 9l7-8 7 8-7 7zM29 121l31 10 30-10-6 15H35z"/></g>
+<g data-bone="hinge"><path fill="#f3b768" d="M60 18L70 63 60 71 51 63Z"/><path fill="#fff0c2" d="M60 18v49l-9-4Z"/><circle cx="60" cy="63" r="5" fill="#513e35"/></g>
+<g data-bone="charm"><path fill="none" stroke="#e1b36f" stroke-width="2" d="M60 65L61 98"/><path fill="#f0d594" d="M61 94L67 103 61 117 55 103Z"/></g>
+</svg>

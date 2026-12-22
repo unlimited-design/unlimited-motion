@@ -79,6 +79,17 @@ def run_svg_layers(svg: bytes, dest: Path, *, prompt, kind, aspect, duration, ba
             or route["requested"] != expected or not route["response_sha256"] or not route["request_sha256"]):
         raise ValueError("Missing SVG director evidence")
     write_json(dest / "route.json", route)
+    if kind == "human":
+        from .svg_portrait import framing, stage_portrait
+        summary = motion.summarize_svg_for_director(svg, analysis=analysis)
+        profile = framing(svg, summary)
+        if profile:
+            import copy
+            from .svg_portrait import choreograph
+            original = copy.deepcopy(plan)
+            stage_portrait(plan, profile)
+            choreograph(plan, summary, prompt, duration)
+            write_json(dest / "director.json", original)
     write_json(dest / "motion.json", plan)
     fmt = "webm" if background == "transparent" else "mp4"
     film = dest / f"film.{fmt}"
@@ -91,6 +102,9 @@ def run_svg_layers(svg: bytes, dest: Path, *, prompt, kind, aspect, duration, ba
         wav = dest / "audio.wav"
         if audio == "score":
             synth(wav, duration, None)
+        elif plan.get("dynamics", {}).get("jump"):
+            from .svg_portrait import FlightSound
+            synth_foley_score(wav, duration, score_obj=FlightSound(plan, duration))
         else:
             synth_foley_score(wav, duration, beacon={"time": duration * .52})
         subprocess.run(["ffmpeg", "-v", "error", "-i", str(silent), "-i", str(wav),

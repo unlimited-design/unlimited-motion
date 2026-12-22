@@ -4,6 +4,8 @@
 
 已有 SVG 可以直接通过下方的命令行生成动画。使用工作台时，先按 [Studio 指南](STUDIO.md#本机启动) 安装完整依赖，再运行 `./scripts/motion studio`。工作台的 SVG 基础模式与 CLI 共用轮廓绑定和动作求解。常规生成和图片创意动画需单独配置云端服务。
 
+要在工作台里按原版 Skill 先看预览、再调动作，进入「SVG 动效 → 动效编排 → 原版 Agent Skill · Codex」。登录 Codex CLI 后可编写动作脚本，绑定与渲染在本机完成。详见 [Agent 工作流](STUDIO.md#原版-agent-skill)。
+
 unlimited-motion 是一个用对话导演二维动画的 Agent Skill。给它一张角色图，告诉它这场戏怎么演，就能把角色的表演和镜头运动编排成一段短片。每条镜头都有可编辑的工程。看完第一版，你可以让角色多犹豫半拍，也可以把镜头停在某个眼神上，再看一遍。
 
 [![Last Light 动画预览，背灯的狐狸沿山路奔向星盘](docs/media/cover.webp)](docs/media/last-light.mp4)

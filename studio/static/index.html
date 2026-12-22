@@ -214,6 +214,14 @@
     .create-modes {display:flex;gap:4px;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:4px;margin-bottom:10px}
     .create-modes button,#svg-actions button {border:1px solid transparent;border-radius:8px;cursor:pointer;background:transparent;color:var(--muted);padding:8px;flex:1}
     .create-modes button[aria-pressed=true],#svg-actions button:hover {background:#183653;color:#bcecff;border-color:#286b94}
+    .agent-review {margin-top:12px;line-height:1.65}
+    .agent-review summary,.agent-links a {color:#99d9ff;cursor:pointer}
+    .agent-review img {display:block;width:100%;max-height:340px;object-fit:contain}
+    .agent-review video {width:100%;max-height:360px}
+    .agent-review textarea {min-height:62px}
+    .agent-review input {max-width:100%}
+    .agent-links {display:flex;gap:12px;flex-wrap:wrap;margin:10px 0}
+    .agent-links .btn {width:auto;flex:1;min-width:154px}
     #svg-actions {display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
     #svg-actions button {flex:none;background:var(--panel-2);font-size:12px;padding:6px 9px}
     .vector-proof {margin:10px 0;color:#addfff;font-size:13px}
@@ -412,6 +420,7 @@
             <label for="svg-planner">动效编排</label>
             <select id="svg-planner">
               <option value="basic" selected>基础模式 · Unlimited Motion 预设</option>
+              <option value="agent">原版 Agent Skill · Codex</option>
               <option value="local">本地 AI · Qwen3-VL</option>
               <option value="openrouter">云端 AI · GPT-6.3（OpenRouter）</option>
             </select>
@@ -440,6 +449,11 @@
                 <option value="float" data-kinds="object">悬浮后停稳</option>
               </select>
               <p id="svg-basic-help">Unlimited Motion 按轮廓绑定骨骼，使用预设关键帧。导入单主体 SVG 无需下载模型。自定义动作和多物品请切换到 AI 编排。</p>
+            </div>
+            <div id="svg-agent" hidden>
+              <p>由 Codex 编写动作脚本，原版 Motion 在本机绑定和渲染。请先登录 Codex CLI。支持单主体，半身照只能表现画面内的动作。</p>
+              <label class="check-row"><input type="checkbox" id="svg-auto">直接出片，跳过动作检查</label>
+              <small>默认先看动作、骨骼和构图，可修改后再确认导出。</small>
             </div>
             <div id="svg-ai" hidden>
               <label for="svg-recognizer">图层识别</label>
@@ -881,6 +895,7 @@
     };
     function driverLabel(driver, planner) {
       if (planner === 'basic') return '基础模式 · Unlimited Motion';
+      if (planner === 'agent') return '原版 Agent Skill · Codex';
       return driver === 'both' ? '左图层 / 右骨骼' : driver === 'rig' ? '骨骼点' : '原生图层';
     }
     function svgSettings() {
@@ -893,12 +908,29 @@
       const multi = kind === 'multi-object';
       const basic = svgEl('planner').value === 'basic';
       svgEl('basic').hidden = !basic;
-      svgEl('ai').hidden = svgEl('description').hidden = basic;
+      const agent = svgEl('planner').value === 'agent';
+      svgEl('agent').hidden = !agent;
+      svgEl('ai').hidden = basic || agent;
+      svgEl('description').hidden = basic;
+      svgEl('planner').querySelector('[value="agent"]').disabled = multi;
+      const bg = svgEl('bg'), audio = svgEl('audio');
+      if (agent && !bg.disabled) {
+        bg.dataset.previous = bg.value;
+        bg.value = 'mountain';
+        audio.dataset.previous = audio.value;
+        if (audio.value === 'foley') audio.value = 'score';
+      } else if (!agent && bg.disabled) {
+        bg.value = bg.dataset.previous;
+        audio.value = audio.dataset.previous;
+      }
+      bg.disabled = agent;
+      bg.querySelector('[value="mountain"]').textContent = agent ? '原版 Skill 内置场景' : '山景色调';
+      audio.querySelector('[value="foley"]').disabled = agent;
       svgEl('prompt').disabled = basic;
       svgEl('preset').disabled = !basic;
       svgEl('planner').querySelector('[value="basic"]').disabled = multi;
       const group = svgEl('kind').querySelector('[value="multi-object"]');
-      group.disabled = basic;
+      group.disabled = basic || agent;
       group.textContent = basic ? '多物品 · 需要 AI 编排' : '多物品 · 分层动效';
       const select = svgEl('preset');
       for (const opt of select.options) {
@@ -930,11 +962,12 @@
         }
       }
       for (const [key, stage] of [['recognizer','图层识别'], ['planner','动效编排']]) {
-        if (!basic && svgEl(key).value === 'openrouter') {
+        if (!basic && !agent && svgEl(key).value === 'openrouter') {
           services.push(stage);
           fields.push('OPENROUTER_API_KEY');
         }
       }
+      if (agent) services.push('Codex 动作编排（文字）');
       showConfig('svg', fields);
       svgEl('route').textContent = services.length
         ? '云端步骤为' + services.join('、') + '。提交前逐项确认发送内容。'
@@ -967,6 +1000,11 @@
         aspect:svgEl('ratios').querySelector('[aria-pressed=true]').textContent,
         duration:Number(svgEl('duration').value), audio:svgEl('audio').value, background:svgEl('bg').value
       };
+      if (body.planner === 'agent') {
+        body.driver = 'rig';
+        body.recognizer = 'structure';
+        body.auto = svgEl('auto').checked;
+      }
       if (body.planner === 'basic') {
         body.preset = svgEl('preset').value;
         body.topic = svgEl('preset').selectedOptions[0].textContent;
@@ -1626,6 +1664,10 @@
         const signature = JSON.stringify(j.status === 'running' ? {...j, elapsed_s:null, progress_pct:null, stage:null} : j);
         if (card.jobSignature !== signature) {
           card.innerHTML = renderJob(j);
+          const note = card.querySelector('[data-bind-notes]');
+          if (note) fetch('/api/agent/'+encodeURIComponent(j.id)+'/'+j.review_version+'/binding-report.json')
+            .then(r=>r.json()).then(r=>{ note.textContent = (r.notes || []).join(' '); })
+            .catch(()=>{ note.textContent = '绑定报告加载失败，请检查文件。'; });
           card.jobSignature = signature;
         } else if (j.status === 'running') {
           const pct = jobProgressPct(j);
@@ -1637,6 +1679,79 @@
       });
     }
 
+    function agentReview(j) {
+      if (!j.review_version || j.settings?.planner !== 'agent' || !['ok','awaiting-review'].includes(j.status)) return '';
+      const current = j.review_version;
+      const base = '/api/agent/' + encodeURIComponent(j.id) + '/';
+      const prefix = base + current + '/';
+      const review = j.status === 'awaiting-review';
+      const older = Array.from({length:current-1}, (_,i) =>
+        `<a href="${base}${i+1}/action-check.mp4" target="_blank" rel="noopener">预览 v${i+1}</a>`).join(' · ');
+      return `<details class="agent-review" ${review?'open':''}>
+        <summary>动作检查 v${current} · ${review?'等待确认':'已出片'}</summary>
+        <p>${esc(j.direction || '')}</p>
+        ${j.settings.auto ? '' : `<video controls preload="metadata" src="${prefix}action-check.mp4"></video>`}
+        <div class="agent-links">
+          <a href="${prefix}staging-review.jpg" target="_blank" rel="noopener">放大构图</a>
+          <a href="${prefix}binding.html" target="_blank" rel="noopener">编辑骨骼</a>
+          ${['rig.json','take.json','binding-report.json'].map(f=>`<a href="${prefix}${f}" download>${f}</a>`).join('')}
+          ${older}
+        </div>
+        <img loading="lazy" src="${prefix}staging-review.jpg" alt="全片构图抽帧">
+        ${review ? `<form data-review="${esc(j.id)}" data-version="${current}">
+          <p data-bind-notes></p>
+          <label>修改意见（可选，交给 Codex 重新编排）
+            <textarea name="feedback" maxlength="2000" placeholder="例如让发梢晚一点回落，保持脸部稳定"></textarea>
+          </label>
+          <label>本地修改（可选，上传编辑器导出的 rig.json 或修改后的 take.json）
+            <input type="file" name="edits" accept=".json" multiple>
+          </label>
+          <div class="agent-links">
+            <button class="btn btn-ghost" value="check">修改并重新检查</button>
+            <button class="btn" value="approve">确认 v${current} 并出片</button>
+          </div>
+          <small role="status"></small>
+        </form>` : ''}
+      </details>`;
+    }
+
+    queueList.addEventListener('submit', async e => {
+      const form = e.target.closest('form[data-review]');
+      if (!form) return;
+      e.preventDefault();
+      const msg = form.querySelector('small');
+      const buttons = form.querySelectorAll('button');
+      buttons.forEach(b=>b.disabled=true);
+      try {
+        const body = {action:e.submitter?.value || 'check', version:Number(form.dataset.version),
+          feedback:form.elements.feedback.value.trim()};
+        for (const file of form.elements.edits.files) {
+          const key = file.name.match(/^(rig|take)(?:[ _-]?\(\d+\))?\.json$/i)?.[1].toLowerCase();
+          if (!key || body[key] || file.size > 60000) throw new Error('请各选一份小于 60 KB 的 rig.json 或 take.json');
+          body[key] = JSON.parse(await file.text());
+        }
+        if (body.action === 'approve') {
+          if (body.feedback || body.rig || body.take) throw new Error('请先重新检查修改，再确认出片');
+        } else if (body.feedback) {
+          if (body.take) throw new Error('请分开提交动作文件和文字修改');
+          if (!confirm('本次会将原动作描述、修改意见、当前 take.json 和关节名称发送至 Codex，可能产生费用。不会发送图片、SVG 和骨骼坐标。继续吗？')) return;
+          body.approved_services=['agent-revise'];
+          body.cloud_consent=true;
+        } else if (!body.rig && !body.take) throw new Error('请填写修改意见或选择文件');
+        msg.textContent = '正在提交…';
+        const res = await fetch('/api/agent/'+encodeURIComponent(form.dataset.review), {
+          method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+        });
+        const result = await res.json();
+        if (!res.ok) throw new Error(result.error || '提交失败');
+        await refreshJobs(form.dataset.review);
+      } catch(err) {
+        msg.textContent = err.message;
+      } finally {
+        buttons.forEach(b=>b.disabled=false);
+      }
+    });
+
     function renderJob(j) {
       const supported = (j.provider ?? 'openrouter') === 'openrouter';
       const model = supported ? 'OpenRouter' : j.provider === 'local' ? '历史本地任务' : '旧版模型（已停用）';
@@ -1644,7 +1759,7 @@
           <div class="job-head">
             <span class="job-meta" data-job-id="${esc(j.id)}" style="font-size:12px;color:var(--muted)">${esc(formatJobMeta(j))}</span>
             <div style="display:flex;align-items:center;gap:8px">
-            <span class="badge ${j.status === 'ok' ? 'ok' : j.status === 'failed' ? 'failed' : 'running'}">${esc(j.status)}</span>
+            <span class="badge ${j.status === 'ok' ? 'ok' : j.status === 'failed' ? 'failed' : 'running'}">${j.status === 'awaiting-review' ? '待确认' : esc(j.status)}</span>
             ${j.status === 'failed' && j.kind === 'generate' && supported ? `<button type="button" class="video-delete" style="border-color:#2a7d6a;color:#7bf0ca" data-resume-job="${esc(j.id)}">断点续跑</button>` : ''}
             <button type="button" class="video-delete" data-remove-job="${esc(j.id)}" data-running="${j.status === 'running'}">删除任务</button>
             </div>
@@ -1652,12 +1767,13 @@
           <div class="job-topic">${esc(j.topic)}</div>
           ${renderJobProgress(j)}
           ${j.kind === 'generate' ? `<small>${model} · ${esc(Array.from(imageStrategy.options).find(o=>o.value===(j.image_mode||'auto'))?.textContent)} · ${esc(({system:'系统配音',edge:'Edge-TTS',minimax:'MiniMax'})[j.tts])} ${esc(j.voice)}</small>` : ''}
-          ${j.kind === 'svg-motion' ? `<small>SVG 动效 · ${j.settings.planner === 'basic' ? driverLabel(j.settings.driver, 'basic') : (j.settings.planner === 'local' ? '本地 Qwen3-VL' : 'GPT-6.3') + ' 编排 · ' + driverLabel(j.settings.driver)} · ${esc(j.settings.aspect)} · ${j.settings.duration}s · ${j.settings.stylize && j.status !== 'running' ? (j.settings.illustration_model === 'seedream-4.5' ? 'Seedream 4.5 · ' : '插画预处理 · ') : ''}${esc(j.image_mode)}</small>` : ''}
+          ${j.kind === 'svg-motion' ? `<small>SVG 动效 · ${j.settings.planner === 'agent' ? '原版 Agent Skill · Codex' : j.settings.planner === 'basic' ? driverLabel(j.settings.driver, 'basic') : (j.settings.planner === 'local' ? '本地 Qwen3-VL' : 'GPT-6.3') + ' 编排 · ' + driverLabel(j.settings.driver)} · ${esc(j.settings.aspect)} · ${j.settings.duration}s · ${j.settings.stylize && j.status !== 'running' ? (j.settings.illustration_model === 'seedream-4.5' ? 'Seedream 4.5 · ' : '插画预处理 · ') : ''}${esc(j.image_mode)}</small>` : ''}
           ${j.kind === 'creative' ? `<small>${esc(j.image_mode)} · ${esc(j.settings.provider)} / ${esc(j.actual_model || j.settings.model)} · 12 秒</small>` : ''}
           ${j.kind === 'creative' && j.mp4_url ? `<a class="badge accent" href="${esc(j.mp4_url)}" download="${esc(j.id)}.mp4">下载 MP4</a>` : ''}
           ${j.stride_status ? `<small>${esc(j.stride_status)}</small>` : ""}
           ${j.effective_image_mode === 'diagram' ? '<small>示意图分层 · 已按原图布局重绘 SVG</small>' : ''}
           ${vectorProof(j)}
+          ${agentReview(j)}
           ${j.mp4_url ? `<video controls preload="metadata" src="${esc(j.mp4_url)}" style="margin-top:10px;"></video>` : ''}
           ${j.status === "ok" ? deleteButton(j.mp4_url) : ""}
           ${jobError(j)}

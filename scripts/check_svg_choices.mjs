@@ -34,7 +34,7 @@ try {
       const values=id=>[...svgEl(id).options].map(o=>o.value);
       for(const engine of values('engine')) for(const recognizer of values('recognizer'))
         for(const planner of values('planner')) for(const driver of values('driver')) {
-          if (planner === 'basic' && (recognizer !== 'openrouter' || driver !== 'both')) continue;
+          if (['basic','agent'].includes(planner) && (recognizer !== 'openrouter' || driver !== 'both')) continue;
           for(const [id,v] of Object.entries({engine,recognizer,planner,driver})) {
             svgEl(id).value=v;
             svgEl(id).dispatchEvent(new Event('change'));
@@ -44,10 +44,10 @@ try {
       return rows;
     } finally {window.fetch=original;}
   })()`);
-  assert.equal(new Set(matrix.map(row=>row.slice(0,4).join('/'))).size,57);
+  assert.equal(new Set(matrix.map(row=>row.slice(0,4).join('/'))).size,60);
   for(const [engine,recognizer,planner,driver,services,uploaded,hint,preset,topic,hidden,disabled,presetsHidden] of matrix){
     assert.equal(uploaded,false);
-    assert.deepEqual([hidden,disabled,presetsHidden], [planner==='basic',planner==='basic',planner!=='basic']);
+    assert.deepEqual([hidden,disabled,presetsHidden], [['basic','agent'].includes(planner),planner==='basic',planner!=='basic']);
     if(planner==='basic') assert.deepEqual([recognizer,driver,preset,topic],['structure','rig','hop','小跳后落地']);
     else assert.deepEqual([preset,topic],[null,'测试']);
     const expected=[];
@@ -55,6 +55,10 @@ try {
     if(engine==='gpt-6.3')expected.push('svg-vector');
     if(recognizer==='openrouter')expected.push('svg-recognition');
     if(planner==='openrouter')expected.push('svg-director');
+    if(planner==='agent'){
+      expected.push('agent-director');
+      assert.deepEqual([recognizer,driver],['structure','rig']);
+    }
     assert.deepEqual(services,expected);
     assert.equal(hint.startsWith('全程本地'),!expected.length);
   }

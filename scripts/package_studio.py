@@ -11,7 +11,7 @@ SOURCES = (
     "runtime/metal/pip.lock", "runtime/metal/requirements.lock", "runtime/metal/wheels.html",
     "studio/*.py", "studio/static/index.html", "runtime/js/*.mjs",
     "motion/*.py", "assets/world/*.svg",
-    "motion/cli/__init__.py", "motion/cli/actor.py", "motion/cli/autobind.py", "motion/cli/rig.py",
+    "motion/cli/*.py", "assets/editor.html", "SKILL.md", "docs/format.md", "examples/last-light/take.json",
 )
 
 

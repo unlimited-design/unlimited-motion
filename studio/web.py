@@ -105,7 +105,7 @@ def _load_persisted_jobs() -> None:
                 if not isinstance(item, dict) or not item.get("id"):
                     continue
                 if item.get("status") == "running":
-                    item["status"] = "failed"
+                    item["status"] = "awaiting-review" if item.get("review_version") else "failed"
                     item["error"] = "工作台服务重启导致该任务中断，请重新提交"
                 _JOBS[item["id"]] = item
             _save_jobs_unlocked()
@@ -361,6 +361,12 @@ def _start_svg_job(body, *, creative_mode=False, portrait=None):
                     lambda stage: update(stage=stage, progress_pct=_svg_stage_pct(stage)),
                 )
             done_ts = time.time()
+            if not creative_mode and cfg.get("planner") == "agent":
+                if film is None:
+                    update(status="awaiting-review", stage="等待确认", review_version=ev["version"],
+                           direction=ev["direction"], progress_pct=100, elapsed_s=round(done_ts-started_ts, 1))
+                    return
+                update(review_version=ev["version"], direction=ev["direction"])
             update(status="ok", stage="已完成", progress_pct=100, out_mp4=str(film),
                    mp4_url="/media/" + _safe_rel_path(film), duration=ev["total_duration"],
                    finished_ts=done_ts, finished_at=time.strftime("%Y-%m-%d %H:%M:%S"),
@@ -379,6 +385,84 @@ def _start_svg_job(body, *, creative_mode=False, portrait=None):
     threading.Thread(target=worker, daemon=True).start()
     # Keep a live reference server-side for idempotent portrait submissions.
     return job if portrait is not None else job.copy()
+
+
+def _agent_continue(key, body):
+    from . import agent_workflow as flow, agent_director
+    action = body.get("action")
+    if action not in ("check", "approve"):
+        raise ValueError("请选择重新检查或确认出片")
+    feedback = body.get("feedback", "")
+    if not isinstance(feedback, str) or len(feedback) > 2000:
+        raise ValueError("请使用 2000 字以内的修改意见")
+    feedback = feedback.strip()
+    rig, take = body.get("rig"), body.get("take")
+    if action == "approve":
+        if feedback or rig is not None or take is not None:
+            raise ValueError("改动后请先重新检查")
+    elif feedback:
+        if take is not None:
+            raise ValueError("请分开提交动作文件和文字修改")
+        if body.get("cloud_consent") is not True or body.get("approved_services") != ["agent-revise"]:
+            raise ValueError("请授权本次文字修改")
+        errors = agent_director.prerequisites()
+        if errors:
+            raise ValueError("。".join(errors))
+    elif rig is None and take is None:
+        raise ValueError("请上传 rig.json、take.json 或填写修改意见")
+
+    folder = RUNS_ROOT / "studio_jobs" / key
+    version = body.get("version")
+    with _JOBS_LOCK:
+        job = _JOBS.get(key)
+        if (not job or job.get("settings", {}).get("planner") != "agent"
+                or job["status"] != "awaiting-review" or type(version) is not int
+                or version != job.get("review_version")):
+            raise ValueError("版本已变化或任务处理中，请刷新后查看当前预览")
+        job.update(status="running", stage="正在出片" if action == "approve" else "准备检查",
+                   error="", progress_pct=8, started_ts=time.time())
+        _save_jobs_unlocked()
+        snapshot = dict(job)
+
+    def update(**fields):
+        with _JOBS_LOCK:
+            if _JOBS.get(key) is job:
+                job.update(fields)
+                _save_jobs_unlocked()
+
+    def worker():
+        try:
+            if action == "approve":
+                movie, ev = flow.publish(folder, job["settings"], job["topic"], version, approve=True)
+                now = time.time()
+                update(status="ok", stage="已完成", progress_pct=100, out_mp4=str(movie),
+                       mp4_url="/media/" + _safe_rel_path(movie), duration=ev["total_duration"],
+                       finished_ts=now, finished_at=time.strftime("%Y-%m-%d %H:%M:%S"),
+                       elapsed_s=round(now-job["started_ts"], 1))
+            else:
+                _, ev = flow.preview(folder, job["settings"], job["topic"], lambda s: update(stage=s),
+                                     version=version+1, feedback=feedback, rig=rig, take=take)
+                update(status="awaiting-review", review_version=ev["version"], direction=ev["direction"],
+                       stage="等待确认", progress_pct=100, elapsed_s=round(time.time()-job["started_ts"], 1))
+        except Exception as exc:
+            update(status="awaiting-review", stage="保留上一次预览", error=_safe_error(exc))
+
+    threading.Thread(target=worker, daemon=True).start()
+    return snapshot
+
+
+def _agent_asset(key, version, name):
+    from .agent_workflow import FILES, version_dir
+    if name not in FILES or not re.fullmatch(r"svg-[a-f0-9]{12}", key):
+        return
+    with _JOBS_LOCK:
+        job = _JOBS.get(key)
+        if (not job or job.get("settings", {}).get("planner") != "agent"
+                or not 1 <= version <= job.get("review_version", 0)):
+            return
+    path = version_dir(RUNS_ROOT.resolve() / "studio_jobs" / key, version) / name
+    if path.resolve() == path and path.is_file():
+        return path
 
 
 def _job_image(job):
@@ -720,7 +804,7 @@ def _start_edit_job(body: dict[str, Any]) -> dict[str, Any]:
 _JOB_FIELDS = frozenset("""
     id kind topic image_mode effective_image_mode tts voice provider status stage progress_pct
     mp4_url error created_at elapsed_s duration stage_seconds actual_model stride_status settings
-    started_ts finished_at finished_ts vector_preview l3_audit shots fps
+    started_ts finished_at finished_ts vector_preview l3_audit shots fps review_version direction
 """.split())
 
 
@@ -835,6 +919,23 @@ class StudioHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = unquote(parsed.path)
 
+        asset = re.fullmatch(r"/api/agent/(svg-[a-f0-9]{12})/([1-9][0-9]{0,5})/([a-z0-9.-]+)", path)
+        if asset:
+            file = _agent_asset(asset[1], int(asset[2]), asset[3])
+            if not file:
+                self.send_error(404)
+            elif file.name == "binding.html":
+                raw = file.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Security-Policy", "sandbox allow-scripts allow-downloads; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:")
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(raw)
+            else:
+                self._serve_file_with_range(file)
+            return
         if path == "/healthz":
             from .llm import KEY_ENV
             ready = configured(KEY_ENV)
@@ -948,13 +1049,14 @@ class StudioHandler(BaseHTTPRequestHandler):
             else:
                 self._send_json(result)
             return
-        if path.startswith("/api/paper-portrait/"):
+        agent_key = re.fullmatch(r"/api/agent/(svg-[a-f0-9]{12})", path)
+        if agent_key or path.startswith("/api/paper-portrait/"):
             if (self.headers.get("Origin") != "http://" + self.headers.get("Host", "")
                     or self.headers.get_content_type() != "application/json"):
                 self.close_connection = True
                 self._send_json({"error": "请在本工作台操作"}, status=403)
                 return
-            limit = 17 * 1024**2 if path == "/api/paper-portrait/start" else 4096
+            limit = 128 * 1024 if agent_key else (17 * 1024**2 if path == "/api/paper-portrait/start" else 4096)
             if not 0 < length <= limit:
                 self.close_connection = True
                 self._send_json({"error": "缺少内容或请求体过大"}, status=413)
@@ -970,6 +1072,12 @@ class StudioHandler(BaseHTTPRequestHandler):
             return
 
         try:
+            if agent_key:
+                if not isinstance(body, dict):
+                    raise ValueError("请提交动作检查参数")
+                job = _agent_continue(agent_key[1], body)
+                self._send_json({"ok": True, "job": _public_job(job)}, status=202)
+                return
             if path in ("/api/video/delete", "/api/video/restore", "/api/jobs/delete"):
                 if (self.headers.get("Origin") != "http://" + self.headers.get("Host", "")
                         or self.headers.get_content_type() != "application/json"):

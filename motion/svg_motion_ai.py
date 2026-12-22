@@ -216,6 +216,8 @@ def classify_svg_parts(layers: list[dict], vb: tuple[float, float, float, float]
             slots["arm_left"].append(item)
         elif re.search(r"(^|[-_])(right|r)[-_]?(arm|sleeve|hand)", lid):
             slots["arm_right"].append(item)
+        elif re.search(r"(^|[-_])(clothing|neck)($|[-_])", lid):
+            slots["torso"].append(item)
         elif re.search(r"(face|head|(^|[-_])ears?($|[-_])|brow|mouth|muzzle|snout|whiskers?|nose|cheek|blush|facial|front[-_]?hair|hair[-_]?front|bang|glass|hat|crown|hairpin)", lid):
             slots["head_part"].append(item)
         elif re.search(r"(legs?|shoes?|sneakers?|boots?|feet|foot|pants|trousers|socks?)", lid):
@@ -313,7 +315,7 @@ def _object_bounds(root, child, vb):
 
 
 def summarize_svg_for_director(svg_bytes: bytes, *, analysis=None) -> dict:
-    """Extract compact structural metadata, top-level <g id=...> layers & hierarchical parts for GPT-6.3."""
+    """Extract compact structural metadata, nested <g id=...> layers & hierarchical parts for GPT-6.3."""
     text = svg_bytes.decode("utf-8", errors="replace")
     root = ET.fromstring(text)
     vx, vy, vw, vh = _parse_viewbox(root)
@@ -329,7 +331,11 @@ def summarize_svg_for_director(svg_bytes: bytes, *, analysis=None) -> dict:
 
     layers = []
     seen_ids = set()
-    for child in list(root):
+    from .svg_portrait import layer_groups, measure
+    ancestors = {}
+    for child, parents in layer_groups(root):
+        if len(layers) >= 24:
+            break
         tag = child.tag.rsplit("}", 1)[-1] if "}" in child.tag else child.tag
         gid = (child.get("id") or "").strip()
         if tag == "g" and gid and gid not in seen_ids:
@@ -337,6 +343,20 @@ def summarize_svg_for_director(svg_bytes: bytes, *, analysis=None) -> dict:
             vb = (vx, vy, vw, vh)
             if re.match(r"^(?:t\d+-)?obj-", gid):
                 bb = _object_bounds(root, child, vb)
+            elif parents:
+                bb = measure(root, child, parents, vb)
+                if not bb:
+                    continue
+                transform = " ".join(p.get("transform", "") for p in parents).strip()
+                if transform:
+                    from .svg_skin import _matrix
+                    import numpy as np
+                    matrix = _matrix(transform)
+                    if abs(np.linalg.det(matrix)) < 1e-9:
+                        continue
+                    def svg_matrix(m):
+                        return "matrix(" + " ".join(f"{v:.9g}" for v in m[:2].T.flat) + ")"
+                    ancestors[gid] = [svg_matrix(matrix), svg_matrix(np.linalg.inv(matrix))]
             else:
                 bb = _estimate_element_bbox(child, vb)
             layers.append({
@@ -345,6 +365,8 @@ def summarize_svg_for_director(svg_bytes: bytes, *, analysis=None) -> dict:
                 "center": [round(0.5 * (bb[0] + bb[2]), 1), round(0.5 * (bb[1] + bb[3]), 1)],
             })
     part_rig = classify_svg_parts(layers, (vx, vy, vw, vh))
+    if ancestors:
+        part_rig["ancestors"] = ancestors
     if analysis:
         from .svg_skin import locate_head
         locate_head(part_rig, (vx, vy, vw, vh), analysis, layers)
@@ -1540,6 +1562,19 @@ def build_frame_svg(
 
     cx = width * 0.5
     ground_y = height * 0.78
+    crop = plan.get("framing")
+    if crop:
+        base_scale = height * (.78 if crop["kind"] == "bust" else .94) / (vh * max(.2, crop["bottom"]-crop["top"]))
+        # Leave room for the shoulder line and the widest lateral hair swing in portrait video.
+        if crop["kind"] == "bust":
+            base_scale = min(base_scale, width*.84/vw)
+        actor_w, actor_h = vw*base_scale, vh*base_scale
+        cx += (.5-crop["center"]) * actor_w
+        if crop["kind"] == "bust":
+            visible = actor_h*(crop["bottom"]-crop["top"])
+            ground_y = min(.958*height, .23*height+visible) + (1-crop["bottom"])*actor_h
+        else:
+            ground_y = 1.12*height + (1-crop["bottom"])*actor_h
 
     # Camera evaluation
     cam = plan["camera"]
@@ -1620,6 +1655,10 @@ def build_frame_svg(
 
     def _inject_group_transform(xml_str: str, lid: str, tf: str, lop: float = 1.0) -> str:
         pat = re.compile(rf'(<g\b[^>]*\bid="{re.escape(lid)}"[^>]*)(>)')
+
+        parent = (plan.get("part_rig") or {}).get("ancestors", {}).get(lid)
+        if parent and tf:
+            tf = f"{parent[1]} {tf} {parent[0]}"
 
         def _inject(m):
             head, close = m.group(1), m.group(2)
@@ -1752,6 +1791,22 @@ def build_frame_svg(
                 if not tf and abs(lop - 1.0) < 1e-3:
                     continue
                 animated_inner = _inject_group_transform(animated_inner, lid, tf, lop)
+
+    if crop and crop["kind"] == "bust":
+        # Continue only the lowest garment band to the lower frame edge. Preserve
+        # the silhouette and neckline above it, including authored clipping paths.
+        edge = vy + vh*crop["bottom"]
+        band = .046*vh
+        start = edge-band
+        extension = max(.36*vh, (height-ground_y)/base_scale+.27*vh)
+        margin = .12*vw
+        animated_inner = (
+            f'<defs><g id="motion-bust-source">{animated_inner}</g></defs>'
+            f'<svg x="{vx-margin}" y="{vy}" width="{vw+2*margin}" height="{start-vy}" overflow="hidden" '
+            f'viewBox="{vx-margin} {vy} {vw+2*margin} {start-vy}"><use xlink:href="#motion-bust-source"/></svg>'
+            f'<svg x="{vx-margin}" y="{start-1.5}" width="{vw+2*margin}" height="{extension}" overflow="hidden" '
+            f'viewBox="{vx-margin} {start} {vw+2*margin} {band*.89}" preserveAspectRatio="none">'
+            f'<use xlink:href="#motion-bust-source"/></svg>')
 
     actor_transform = (
         f"translate({origin_x + tx:.2f},{origin_y + ty:.2f}) "
@@ -1912,7 +1967,11 @@ def render_svg_motion_video(
     rig = plan.get("part_rig") or {}
     head = plan.get("part_motions", {}).get("head")
     skin = None
-    if head and "head_region" in rig:
+    dynamics = plan.get("dynamics")
+    if dynamics and dynamics["groups"]:
+        from .svg_skin import HeadSkin
+        skin = HeadSkin(svg_bytes, dict(rig, head_region=dynamics["face"]), dynamics["groups"])
+    elif head and "head_region" in rig:
         from .svg_skin import HeadSkin
         skin = HeadSkin(svg_bytes, rig)
         # Account for transparent viewBox padding and an off-centre stance.
@@ -1929,7 +1988,9 @@ def render_svg_motion_video(
 
     def _render_one(idx: int) -> bytes:
         inner = inner_svg
-        if skin is not None:
+        if skin is not None and dynamics:
+            inner = skin.flow(dynamics["frames"][idx])
+        elif skin is not None:
             frac = idx / max(1, total_frames-1)
             inner = skin.pose(_eval_track(head["rotate_deg"], frac), _eval_track(head["translate_y"], frac))
         f_svg = build_frame_svg(
@@ -1946,6 +2007,10 @@ def render_svg_motion_video(
     with ThreadPoolExecutor(max_workers=workers) as pool:
         raw_frames = list(pool.map(_render_one, range(total_frames)))
 
+    quality = {}
+    if dynamics and dynamics["jump"]:
+        from .svg_portrait import inspect_flight
+        quality["flight"] = inspect_flight(raw_frames, width, height, use_alpha)
     if staging_path is not None:
         sample_indices = [round(i * (total_frames - 1) / 7) for i in range(8)]
         sample_imgs = [Image.frombytes("RGBA", (width, height), raw_frames[i]) for i in sample_indices]
@@ -1997,4 +2062,5 @@ def render_svg_motion_video(
         "binding": "svg-layers",
         "planner": plan.get("planner"),
         "render_seconds": elapsed,
+        **quality,
     }

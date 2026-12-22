@@ -19,6 +19,7 @@ class Choices(unittest.TestCase):
     def setUp(self):
         for ctx in (patch("studio.local_model.prerequisites", return_value=[]),
                     patch.object(metal, "prerequisites", return_value=[]),
+                    patch("studio.agent_director.prerequisites", return_value=[]),
                     patch.dict(os.environ, dict(OPENROUTER_API_KEY="test", QIANFAN_API_KEY="test"))):
             ctx.start()
             self.addCleanup(ctx.stop)
@@ -30,7 +31,14 @@ class Choices(unittest.TestCase):
                 continue
             with self.subTest(combo=(engine, recognizer, planner, driver)):
                 body = dict(LOCAL, engine=engine, recognizer=recognizer, planner=planner, driver=driver)
+                if planner == "agent":
+                    body.update(audio="score", background="mountain")
+                    if recognizer != "structure" or driver != "rig":
+                        with self.assertRaisesRegex(ValueError, "Agent Skill"):
+                            svg_task.preflight(body)
+                        continue
                 scopes = {s["id"] for s in svg_task.preflight(body)["services"]}
+                self.assertEqual("agent-director" in scopes, planner == "agent")
                 self.assertEqual("svg-qianfan" in scopes, engine == "qianfan")
                 self.assertEqual("svg-vector" in scopes, engine == "gpt-6.3")
                 self.assertEqual("svg-recognition" in scopes, recognizer == "openrouter")

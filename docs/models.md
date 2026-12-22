@@ -120,3 +120,15 @@ python -m motion.metal
 API 参数 `engine` 可选 `mlx-q8`、`qianfan`、`gpt-6.3`。`recognizer` 可选 `local`、`structure`、`openrouter`。`planner` 可选 `basic`、`local`、`openrouter`。选择 `basic` 时，识别固定为 `structure`，驱动固定为 `rig`，位图默认使用 `mlx-q8`。`driver` 的兼容值 `gpt` 表示原生图层驱动，实际编排模型由 `planner` 决定，另有 `rig` 和 `both`。界面默认基础模式。API 客户端应显式指定模型。省略 `planner` 时沿用旧版默认值（千帆、已有结构、OpenRouter 编排），未授权会停止。
 
 透明通道和本地轮廓提取不需要 API 密钥。macOS 可通过 Swift 使用系统抠图。可选的 BiRefNet 需要另行安装 rembg 和相应权重。请勿将权重、缓存、个人素材或任务数据放进源码包。
+
+## 原版 Agent Skill 与半身动效
+
+`planner=agent` 接受单主体图片或 SVG。工作台先按所选转换路径准备 `actor.svg`，再用原版 CLI 的 `make --svg` 制作预览。只有这一步编排使用 Codex CLI 的登录状态，不读取 Studio 云端模型密钥。它需要支持 `exec --ephemeral --no-subagents --ignore-user-config` 的版本。没有可用的 CLI 或脚本校验失败时，任务会停止。
+
+- 预检使用 `POST /api/svg-motion/preflight`。使用 `recognizer=structure`、`driver=rig`、`background=mountain`、`audio=score` 或 `none`。默认先检查动作。明确传入 `auto=true` 才直接导出。
+- 正式提交使用 `POST /api/svg-motion`。需授权 `agent-director` 以及预检列出的其他服务。Codex 编排接收动作描述、时长、比例、主体类型、关节名称及公开 Skill 资料。原图、SVG 与预览帧不发给 Codex。可选云端转换和插画预处理仍需要发送图片。
+- 默认返回任务后轮询 `/api/jobs`，状态为 `awaiting-review` 时查看 `/api/agent/{id}/{review_version}/action-check.mp4`。同路径可取 `staging-review.jpg`、`binding.html`、`binding-report.json`、`rig.json` 和 `take.json`。仅向同源工作台开放修改请求。
+- 向 `POST /api/agent/{id}` 提交 `{"action":"check","version":1,"rig":...}` 或传入 `take`，生成新版本。也可用 `feedback` 提交文字意见，此时再次传入 `cloud_consent=true` 和 `approved_services=["agent-revise"]`，会发送当前动作文件和修改意见。Agent 只输出数据。工作台校验版本、时长、关节和内置场景，执行原版 `check`，不执行返回的命令。
+- 审完当前版本，发送 `{"action":"approve","version":2}` 触发 `finish --approve`。实际版本号以队列为准。角色、骨架、脚本或场景指纹变化后需要重新预览。
+
+分层半身像建议保留独立的脸、头发和衣服分组。原生图层驱动会查找嵌套分组，按画稿范围取景，保留 `director.json` 与约束后的 `motion.json`。起跳时检测蓄力、上升与复位，头发使用单独的滞后轨道。半身像只能表现头肩动作，无法验证脚部接触。需要完整跳跃时请提供全身画稿。

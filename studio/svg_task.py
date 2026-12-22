@@ -17,7 +17,7 @@ OPTIONS = {
     "style": ("Q版可爱卡通", "扁平绘本插画", "清新赛璐璐", "极简几何矢量"),
     "engine": ("qianfan", "gpt-6.3", "mlx-q8"),
     "recognizer": ("structure", "local", "openrouter"),
-    "planner": ("openrouter", "local", "basic"),
+    "planner": ("openrouter", "local", "basic", "agent"),
     "aspect": ("9:16", "3:4", "1:1", "16:9"),
     "background": ("studio", "dark", "mountain", "transparent"),
     "audio": ("foley", "score", "none"),
@@ -44,6 +44,16 @@ def _parse(body, *, preview=False):
                    engine=body.get("engine", "mlx-q8"))
     elif "preset" in body:
         raise ValueError("AI 编排不能同时指定基础动作")
+    if cfg["planner"] == "agent":
+        cfg.update(audio=body.get("audio", "score"), background=body.get("background", "mountain"))
+        if (cfg["kind"] == "multi-object" or cfg["recognizer"] != "structure"
+                or body.get("driver", "rig") != "rig"):
+            raise ValueError("Agent Skill 使用单主体和本地骨骼绑定")
+        if cfg["audio"] not in ("score", "none") or cfg["background"] != "mountain":
+            raise ValueError("原版 Skill 使用内置场景和配乐或静音")
+        if not isinstance(body.get("topic"), str) or len(body["topic"]) > 2000:
+            raise ValueError("请使用 2000 字以内的动效描述")
+        cfg.update(driver="rig", auto=body.get("auto") is True)
     if cfg["kind"] == "multi-object" and cfg["driver"] != "gpt":
         raise ValueError("多物品仅支持独立图层动效")
     duration = body.get("duration")
@@ -78,6 +88,9 @@ def services(cfg):
         add("svg-recognition", "OpenRouter · GPT-6.3 图层识别", "SVG 预览图、图层摘要和动作描述")
     if cfg["planner"] == "openrouter":
         add("svg-director", "OpenRouter · GPT-6.3 动效编排", "动作描述、图层识别结果、矢量或骨骼摘要", image=False)
+    if cfg["planner"] == "agent":
+        add("agent-director", "Codex CLI · Unlimited Motion Skill",
+            "动作描述、时长、画幅、主体类型和关节名称等参数。此步骤不发送图片或 SVG。", None, False)
     return scopes
 
 
@@ -85,6 +98,9 @@ def preflight(body):
     cfg = _parse(body, preview=True)
     scopes = services(cfg)
     errors = configuration_errors(s["key"] for s in scopes)
+    if cfg["planner"] == "agent":
+        from . import agent_director
+        errors.extend(agent_director.prerequisites())
     if cfg["engine"] == "mlx-q8":
         from motion import metal
         errors.extend(metal.prerequisites())
@@ -231,6 +247,9 @@ def run(body, cfg, dest, progress):
     raster(svg, 480, 600).save(dest / "preview.png")
     write_json(dest / "vector.json", meta)
     topic = cfg.get("preset_label") or body["topic"]
+    if cfg["planner"] == "agent":
+        from . import agent_workflow
+        return agent_workflow.preview(dest, cfg, topic, progress)
     if cfg["planner"] != "basic":
         from . import svg_models
     analysis = None

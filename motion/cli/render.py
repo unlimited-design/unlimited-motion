@@ -60,7 +60,7 @@ class Stage:
         # Surface resolution follows the largest projected size used by this render.
         max_zoom=max(self.score.curves["zoom"][0])
         height=math.ceil(max(200 if check else self.actor_height*max_zoom,1)*self.r*1.35)
-        self.actor=Actor((directory/"actor.svg").read_bytes(),read_json(directory/"rig.json"),height,matte if matte.exists() else None)
+        self.actor=Actor((directory/"actor.svg").read_bytes(),read_json(directory/"rig.json"),height,matte if matte.exists() else None, proof=check)
         missing=set(self.score.channels)-set(self.actor.rig["bones"])
         for bones, _, _, _, _ in self.score.clearances:
             missing.update(set(bones)-set(self.actor.rig["bones"]))

@@ -65,13 +65,17 @@ def bound_image(data, height, matte):
 
 
 class Actor:
-    def __init__(self, data, rig, height, matte=None):
+    def __init__(self, data, rig, height, matte=None, proof=False):
         check_rig(rig)
         self.rig=rig
         root,self.size,mask=bound_image(data,height,matte)
         self.groups=[]
         nodes=[e for e in root if local(e.tag) not in STATIC]
-        if nodes and all(e.get("data-bone") for e in nodes):
+        if rig.get("framing") == "upper-body" and rig.get("portrait_layers") is True and not matte:
+            from .portrait import Portrait
+            self.mode="portrait-mesh"
+            self.portrait=Portrait(root,self.size,rig,proof)
+        elif nodes and all(e.get("data-bone") for e in nodes):
             for i,el in enumerate(nodes):
                 bone=el.get("data-bone")
                 if bone not in rig["bones"]:
@@ -114,7 +118,9 @@ class Actor:
                 require_gap([pair[0]], [pair[1]], gap*self.size[1],
                             label=" / ".join(names), time=t)
 
-        if self.mode=="cutout-fk":
+        if self.mode=="portrait-mesh":
+            self.portrait.draw(canvas,pos,scale,mats)
+        elif self.mode=="cutout-fk":
             for bone, tile, (l,u,r,b) in self.groups:
                 m=mats[bone]
                 corners=np.array([[l,u],[r,u],[l,b],[r,b]])@m[:2,:2].T+m[:2,2]

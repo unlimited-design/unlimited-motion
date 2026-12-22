@@ -37,7 +37,7 @@ try {
   assert.deepEqual(await check("Array.from(document.querySelectorAll('#in-tts option'), o=>o.value)"),
                    ['system', 'minimax', 'edge']);
   assert.deepEqual(await check("Array.from(document.querySelectorAll('#svg-planner option'), o=>o.value)"),
-                   ['basic', 'local', 'openrouter']);
+                   ['basic', 'agent', 'local', 'openrouter']);
   for (const mode of ['svg','creative','normal']) {
     await check(`document.querySelector('#mode-${mode}').click()`);
     assert.equal(await check(`document.getElementById('${mode}-form').hidden`), false);

@@ -72,13 +72,19 @@ python scripts/package_studio.py dist/studio.tar.gz
 
 ## SVG 动效组合验证
 
-启动工作台后，在项目根目录运行以下检查。浏览器脚本仅调用本机预检，覆盖基础模式的 3 种转换，以及 AI 模式的 3 种转换、3 种识别、2 种编排和 3 种驱动共 54 种组合。不会提交生成任务。
+启动工作台后，在项目根目录运行以下检查。浏览器脚本仅调用本机预检，覆盖基础模式 3 种、Agent Skill 3 种、Qwen3-VL 与 GPT 的识别和驱动组合 54 种，共 60 种。不会提交生成任务。
 
 ```sh
-python -m pytest -q tests/test_svg_basic.py tests/test_svg_local.py tests/test_svg_task.py tests/test_rig_preflight.py
+python -m pytest -q tests/test_svg_basic.py tests/test_svg_local.py tests/test_svg_task.py tests/test_rig_preflight.py tests/test_agent_skill.py tests/test_portrait_motion.py
 node scripts/check_svg_choices.mjs http://127.0.0.1:8765
 ```
 
 基础模式可先用透明背景单主体 SVG 在无密钥、无权重的环境下验证。再用正面动物照片，选择「基础模式」、动物、本地 MLX Q8、自动去背景、「小跳后落地」、9:16、5 秒、柔光棚拍和自然拟音，关闭插画预处理。检查 `binding.json`、`rig.json`、`take.json`、`route.json` 和 `evidence.json`。确认 `route.solver` 为 `classic`，`cloud_services` 为空，全片 150 帧。检查蓄力、离地、收爪、触地和回稳，不应有整幅图同步压扁、接缝断裂或明显脚滑。原速自然度和音画同步需连续播放确认。
 
 本地 AI 复现时，选用一张自行准备的正面动物照片，关闭插画预处理，开启去背景，选择 MLX Q8、本地 Qwen3-VL 图层识别和编排、原生 SVG 图层动效、好奇歪头、竖版 9:16、5 秒、自然拟音和柔光棚拍。检查任务目录的 `vector.json`、`recognition.json`、`route.json`、`motion.json` 与 `evidence.json`。首次转换检查实际 Metal 设备和时间，复用矢量结果时关注 `cache_hit`。逐帧检查头部与耳朵、眼睛和胡须随动，颈部接缝、前爪稳定及收回。云端效果、原速观感和音画同步需要分开验收。
+
+### Agent Skill 验证
+
+`tests/test_agent_skill.py` 固定编排回包，实际执行 `scripts/motion make`、`check` 和 `finish`。覆盖改稿、拒绝旧版本、指纹变更、服务授权和直接出片。测试不要求登录 Codex。
+
+真实联调时使用单主体 SVG，确认云端文字范围，检查队列进入待确认状态。导出一份调过关节的骨架并重新上传。确认旧版可回看，新版的 `state.json` 中 `reviewed_inputs` 与出片后的 `film_inputs` 一致。用分层半身像测试「轻快起跳，头发随动」时，逐帧检查发梢相对头部的滞后、下颌宽度、领口接缝及底部裁切。先确认测试素材可用于该服务，私人参考图和运行证据不要纳入仓库。

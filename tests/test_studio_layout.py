@@ -47,7 +47,10 @@ class LayoutTests(unittest.TestCase):
                 for name in ("requirements-cli.txt", "scripts/infer_metal_q8.py", "README.md",
                              "motion/cli/actor.py", "motion/cli/autobind.py", "motion/cli/rig.py"):
                     self.assertIn(name, names)
-                self.assertFalse(any(name.startswith(("examples/", "tests/", "project/")) for name in names))
+                self.assertEqual([n for n in names if n.startswith("examples/")], ["examples/last-light/take.json"])
+                for name in ("SKILL.md", "assets/editor.html", "docs/format.md", "motion/cli/workflow.py"):
+                    self.assertIn(name, names)
+                self.assertFalse(any(name.startswith(("tests/", "project/")) for name in names))
                 for module in ("__init__", "sample", "metal", "svg_drivers"):
                     self.assertIn(f"motion/{module}.py", names)
                 self.assertFalse(any(".env" in Path(name).parts or name.startswith("runs/") for name in names))

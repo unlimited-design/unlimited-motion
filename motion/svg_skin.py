@@ -64,7 +64,7 @@ def _matrix(raw):
 
 class HeadSkin:
     """Precompute per-control-point weights and preserve vector edges and paint order."""
-    def __init__(self, svg, rig):
+    def __init__(self, svg, rig, groups=None):
         from fontTools.pens.recordingPen import RecordingPen
         from fontTools.svgLib.path import parse_path
         from fontTools.svgLib.path.shapes import PathBuilder
@@ -76,7 +76,7 @@ class HeadSkin:
         width, height = right-left, bottom-top
         commands = {"moveTo":"M", "lineTo":"L", "curveTo":"C", "qCurveTo":"Q", "closePath":"Z", "endPath":""}
         # Mark only generated coordinates. Attributes in an imported document are never format strings.
-        points, axes = [], []
+        points, axes, roles = [], [], []
         marker = "__motion_vertex__"
         if marker.encode() in svg:
             raise ValueError("Invalid reserved SVG marker")
@@ -86,8 +86,8 @@ class HeadSkin:
             # outline would drag an entire stationary edge toward the neck.
             data = np.asarray(points)
             world = data @ matrix[:2, :2].T + matrix[:2, 2]
-            if (depth >= 7 or world[:,1].min() >= bottom + .38*height
-                    or (world[:,1].max() <= bottom - .14*height
+            if (depth >= 7 or (not groups and world[:,1].min() >= bottom + .38*height)
+                    or (not groups and world[:,1].max() <= bottom - .14*height
                         and np.abs(world[:,0]-self.pivot[0]).max() <= .57*width)
                     or np.ptp(world, axis=0).max() < min(width, height)*.1):
                 yield points[1:]
@@ -100,14 +100,18 @@ class HeadSkin:
             yield from split(left_half, matrix, depth+1)
             yield from split(right_half[::-1], matrix, depth+1)
 
-        def collect(el, parent):
+        def collect(el, parent, role=None):
             tag = local(el.tag)
             if tag in {"defs", "style", "title", "desc", "metadata", "clipPath", "mask"}:
+                return
+            if groups and el.get("id") in groups:
+                role = groups[el.get("id")]
+            if groups and not role and tag not in ("svg", "g", "a"):
                 return
             matrix = parent @ _matrix(el.get("transform", ""))
             if tag in ("svg", "g", "a"):
                 for child in el:
-                    collect(child, matrix)
+                    collect(child, matrix, role)
                 return
             if tag == "use":
                 ref = el.get("href") or el.get("{http://www.w3.org/1999/xlink}href", "")
@@ -124,7 +128,7 @@ class HeadSkin:
                     node.attrib.pop("id", None)
                 el.append(child)
                 child.set("transform", f"translate({x} {y}) " + child.get("transform", ""))
-                collect(child, matrix)
+                collect(child, matrix, role)
                 return
             pb = PathBuilder()
             shape = ET.Element(el.tag, {k:v for k,v in el.attrib.items() if k != "transform"})
@@ -144,6 +148,7 @@ class HeadSkin:
                     path_commands.append(commands[command]+marker*len(chunk))
                     points.extend(chunk)
                     axes.extend([matrix]*len(chunk))
+                    roles.extend([role]*len(chunk))
                 if vertices:
                     start = vertices[-1]
             el.tag = "{" + SVG + "}path"
@@ -165,7 +170,14 @@ class HeadSkin:
         # Full rotation through cheeks and ears. Blend into the stationary torso below the jaw.
         self.influence = (fade((bottom+.38*height-world[:,1])/(.52*height))
                           * fade((.86*width-np.abs(self.offset[:,0]))/(.29*width)))[:, None]
-        if self.influence.max() < .8:
+        if groups:
+            self.roles = np.asarray(roles)
+            self.fall = fade((world[:,1]-top-.32*height)/(.93*height))
+            # Hidden lengths of back hair must stay under the shoulder, including during turns.
+            self.shoulder = fade((world[:,1]-bottom-.08*height)/(.25*height))
+            self.side = np.tanh(self.offset[:,0]/(.18*width))
+            self.neck = fade((bottom+.11*height-world[:,1])/(.23*height))
+        elif self.influence.max() < .8:
             raise ValueError("识别到的头部与矢量轮廓不重合")
         xml = "".join(ET.tostring(el, encoding="unicode") for el in root)
         self.parts = xml.split(marker)
@@ -176,5 +188,27 @@ class HeadSkin:
         angle = math.radians(degrees)
         c, s = math.cos(angle), math.sin(angle)
         delta = self.offset @ [[c-1, s], [-s, c-1]] + [0, dy]
-        points = self.points + np.einsum("ijk,ik->ij", self.inverse, delta*self.influence)
+        return self._apply(delta*self.influence)
+
+    def flow(self, pose):
+        """Bend front and back locks with pinned roots. Blend the neck into the collar."""
+        delta = np.zeros_like(self.offset)
+        for layer in ("front", "back"):
+            spread, swing, lag = pose[layer]
+            mask = self.roles == layer
+            w = self.fall[mask]
+            delta[mask, 0] = w**1.4 * (self.side[mask]*spread + swing)
+            delta[mask, 1] = w * (lag - .24*spread)
+        neck = self.roles == "neck"
+        a = math.radians(pose["head"])
+        c, s = math.cos(a), math.sin(a)
+        delta[neck] = (self.offset[neck] @ [[c-1, s], [-s, c-1]] +
+                       [0, pose["nod"]]) * self.neck[neck,None]
+        back = self.roles == "back"
+        unrotate = (self.offset[back]-[0,pose["nod"]]) @ [[c,-s],[s,c]] - self.offset[back]
+        delta[back] += self.shoulder[back,None]*(unrotate - delta[back])
+        return self._apply(delta)
+
+    def _apply(self, delta):
+        points = self.points + np.einsum("ijk,ik->ij", self.inverse, delta)
         return "".join(part + f" {x:.3f},{y:.3f}" for part, (x,y) in zip(self.parts, points)) + self.parts[-1]

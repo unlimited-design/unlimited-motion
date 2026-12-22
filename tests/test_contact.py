@@ -3,10 +3,10 @@ import unittest
 
 import numpy as np
 
-from unlimited_motion.contact import GripFrame, attachment_origin, direct, reach
-from unlimited_motion.io import ROOT, read_json
-from unlimited_motion.rig import mapped, poses, preset
-from unlimited_motion.score import Score
+from motion.contact import GripFrame, attachment_origin, direct, reach
+from motion.io import ROOT, read_json
+from motion.cli.rig import mapped, poses, preset
+from motion.cli.score import Score
 
 
 class ContactTests(unittest.TestCase):

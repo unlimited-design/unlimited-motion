@@ -1,2 +1,10 @@
-Pillow>=10.1,<14
-numpy>=1.26,<3
+-r requirements-cli.txt
+scipy>=1.13,<2
+opencv-python>=4.10,<6
+requests>=2.31,<3
+resvg-py>=0.5,<1
+imageio-ffmpeg>=0.6,<1
+edge-tts>=7,<8
+rtmlib>=0.0.13,<1
+onnxruntime>=1.16,<2
+fonttools>=4.53,<5

@@ -5,10 +5,10 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from unlimited_motion.io import ROOT, read_json, write_json
-from unlimited_motion.render import Stage
-from unlimited_motion.staging import Capsule, require_gap, require_visible_join, segment_distance, spatial_reach
-from unlimited_motion.workflow import prepare
+from motion.io import ROOT, read_json, write_json
+from motion.cli.render import Stage
+from motion.staging import Capsule, require_gap, require_visible_join, segment_distance, spatial_reach
+from motion.cli.workflow import prepare
 
 
 class StagingTests(unittest.TestCase):

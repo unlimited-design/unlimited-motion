@@ -1,0 +1,1693 @@
+<!doctype html>
+<html lang="zh-CN" data-missing-config="">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Open Motion Studio · SVG Motion 工作台</title>
+  <style>
+    :root {
+      --bg: #0b101b;
+      --panel: #131b2c;
+      --panel-2: #192338;
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --err: #f87171;
+    }
+    * { box-sizing: border-box; }
+    /* Keep the browser canvas dark even during elastic scrolling. */
+    html, body { background-color: var(--bg); }
+    body {
+      margin: 0;
+      background-image: radial-gradient(circle at top right, #16233d 0%, var(--bg) 55%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif;
+      min-height: 100vh;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 28px;
+      background: rgba(11, 16, 27, 0.86);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-dot {
+      width: 12px; height: 12px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      box-shadow: 0 0 12px var(--accent);
+    }
+    .brand h1 { margin: 0; font-size: 18px; letter-spacing: 0.3px; }
+    .brand span { font-size: 12px; color: var(--muted); padding: 2px 8px; border-radius: 999px; background: rgba(56,189,248,0.12); color: var(--accent); }
+    nav { display: flex; gap: 8px; }
+    nav a.tab-btn { text-decoration: none; line-height: 1.2; }
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 16px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .tab-btn.active, .tab-btn:hover {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: var(--text);
+    }
+    main { max-width: 1360px; margin: 0 auto; padding: 24px 28px 60px; }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .grid-2 { display: grid; grid-template-columns: 440px 1fr; gap: 22px; align-items: start; }
+    @media (max-width: 980px) { .grid-2 { grid-template-columns: 1fr; } }
+    @media (min-width: 981px) {
+      main:has(> #view-create.active) { padding-bottom: 24px; }
+      #create-panel {
+        --panel-top: calc(var(--header-height, 64px) + 24px);
+        position: sticky;
+        top: var(--panel-top);
+        max-height: calc(100vh - var(--panel-top) - 24px);
+        max-height: calc(100dvh - var(--panel-top) - 24px);
+        overflow-y: auto;
+        overscroll-behavior-y: contain;
+        scrollbar-width: thin;
+        scrollbar-color: #485a75 transparent;
+      }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+    }
+    .card h2 { margin: 0 0 14px; font-size: 16px; }
+    label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 6px; }
+    textarea, input[type="text"], input[type="number"], select {
+      width: 100%;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      padding: 10px 12px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    textarea { min-height: 92px; resize: vertical; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .check-row { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 13px; color: var(--muted); }
+    .check-row input { width: auto; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      border: none; border-radius: 10px; padding: 11px 18px;
+      font-size: 14px; font-weight: 600; cursor: pointer;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #06101f;
+      transition: opacity .15s;
+    }
+    .btn:hover { opacity: 0.92; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-ghost {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    }
+
+    .upload-box {
+      border: 1px dashed rgba(148,163,184,0.35);
+      border-radius: 10px;
+      padding: 12px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .upload-box img { max-height: 96px; margin-top: 8px; border-radius: 8px; }
+
+    .badge {
+      display: inline-block; padding: 2px 9px; border-radius: 999px;
+      font-size: 12px; font-weight: 600;
+      background: rgba(148,163,184,0.14); color: var(--muted);
+    }
+    .badge.ok { background: rgba(52,211,153,0.16); color: var(--ok); }
+    .badge.running { background: rgba(251,191,36,0.16); color: var(--warn); }
+    .badge.failed { background: rgba(248,113,113,0.16); color: var(--err); }
+    .badge.accent { background: rgba(56,189,248,0.15); color: var(--accent); }
+
+    .queue-head, .queue-title, .queue-pager:not([hidden]) {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    .queue-head { justify-content: space-between; margin-bottom: 14px; }
+    .queue-head h2 { margin: 0; }
+    #queue-count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .queue-pager { justify-content: center; }
+    .queue-pager button, .queue-pager select {
+      width: auto; padding: 7px 10px; font: inherit; font-size: 13px; cursor: pointer;
+      color: var(--text); background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+    }
+    .queue-pager button:enabled:hover, .queue-pager select:hover { border-color: var(--accent); color: var(--accent); }
+    .queue-pager button:disabled { opacity: .45; cursor: default; }
+    .job-item {
+      padding: 12px 14px; border-radius: 12px;
+      background: var(--panel-2); border: 1px solid var(--border);
+      margin-bottom: 10px;
+    }
+    .job-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+    .job-topic { font-size: 14px; font-weight: 600; margin-top: 6px; }
+    .job-err { font-size: 12px; color: var(--err); margin-top: 6px; white-space: pre-wrap; }
+    .job-progress { margin-top: 10px; }
+    .job-progress-top {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      font-size: 12px; color: var(--muted); margin-bottom: 5px;
+    }
+    .job-progress-stage { color: #e2e8f0; font-weight: 500; }
+    .job-progress-pct {
+      color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; flex-shrink: 0;
+    }
+    .job-progress-track {
+      height: 6px; border-radius: 999px; background: rgba(148,163,184,0.16);
+      overflow: hidden; position: relative;
+    }
+    .job-progress-fill {
+      height: 100%; border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), #818cf8);
+      transition: width 0.4s ease;
+    }
+
+    video { width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; background: #050811; }
+    .lib-grid { display: grid; grid-template-columns: 340px 1fr; gap: 20px; align-items: start; }
+    @media (max-width: 960px) { .lib-grid { grid-template-columns: 1fr; } }
+    .run-list { display: flex; flex-direction: column; gap: 8px; max-height: 76vh; overflow-y: auto; }
+    .run-row {
+      padding: 12px; border-radius: 12px; cursor: pointer;
+      background: var(--panel); border: 1px solid var(--border);
+      transition: border-color .15s;
+    }
+    .run-row.selected, .run-row:hover { border-color: var(--accent); background: var(--panel-2); }
+    .run-row-title { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+    .run-row-meta { font-size: 12px; color: var(--muted); display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .shot-card {
+      background: var(--panel-2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px 14px; margin-top: 10px;
+    }
+    .shot-edit-bar { display: flex; gap: 8px; margin-top: 10px; }
+    .shot-edit-bar input { flex: 1; }
+  .video-delete { background:transparent;color:#ffabab;border:1px solid #994653;border-radius:7px;padding:5px 10px;cursor:pointer; }
+    .video-delete:hover { background:#482330; }
+    #undo-video { position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#24344c;padding:14px 20px;border-radius:10px;z-index:100; }
+    .query-examples {display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:7px 10px;margin-top:8px;font-size:12px;color:var(--muted)}
+    .query-examples div {display:flex;flex-wrap:wrap;gap:6px}
+    .query-examples button,#query-restore {cursor:pointer;font:inherit;color:#bcecff;border:1px solid #304860;border-radius:8px;background:#18283e;padding:5px 9px}
+    .query-examples button:is(:hover,:focus-visible,[aria-pressed=true]),#query-restore:hover {background:#183653;border-color:#286b94}
+    #query-restore {margin-top:7px;font-size:12px}
+    .create-modes {display:flex;gap:4px;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:4px;margin-bottom:10px}
+    .create-modes button,#svg-actions button {border:1px solid transparent;border-radius:8px;cursor:pointer;background:transparent;color:var(--muted);padding:8px;flex:1}
+    .create-modes button[aria-pressed=true],#svg-actions button:hover {background:#183653;color:#bcecff;border-color:#286b94}
+    #svg-actions {display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+    #svg-actions button {flex:none;background:var(--panel-2);font-size:12px;padding:6px 9px}
+    .vector-proof {margin:10px 0;color:#addfff;font-size:13px}
+    .vector-proof summary {cursor:pointer;padding:6px 0}
+    .vector-proof img {display:block;width:100%;height:240px;object-fit:contain;border-radius:10px;background:repeating-conic-gradient(#e3e9f0 0 25%,#f7fafc 0 50%) 0/22px 22px}
+    .svg-pair {display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .svg-pair select,.svg-pair input {display:block;margin-top:6px}
+    #mode-creative {flex:1.32}
+    #creative-form [hidden] {display:none!important}
+    #creative-form small,#creative-msg {display:block;color:var(--muted);font-size:12px;line-height:1.65}
+    #creative-options {display:grid;grid-template-columns:1fr 1fr;gap:7px}
+    #creative-options button {cursor:pointer;text-align:left;border:1px solid var(--border);background:var(--panel-2);border-radius:10px;color:var(--text);font:inherit;font-size:14px;padding:9px 12px}
+    #creative-options button:last-child {grid-column:1/-1;display:flex;align-items:center;gap:12px}
+    #creative-options button:hover,#creative-upload:hover,#creative-upload.drag {border-color:var(--accent)}
+    #creative-options button[aria-pressed=true] {background:#143750;border-color:var(--accent);color:#a8eaff}
+    #creative-options button[aria-pressed=true]::after {content:'✓';position:absolute;right:9px;top:8px;color:var(--accent)}
+    #creative-options button {position:relative}
+    #creative-upload {display:grid;justify-items:center;gap:4px;width:100%;font-family:inherit;background:var(--panel-2);overflow-wrap:anywhere}
+    #creative-thumb {max-width:100%;object-fit:contain}
+    #creative-remove,#creative-reset {background:none;border:0;color:var(--accent);cursor:pointer;padding:0;font-size:12px}
+    #creative-form .creative-row {display:flex;justify-content:space-between;align-items:baseline}
+    #creative-form textarea {line-height:1.6}
+    #creative-submit {width:100%;margin:10px 0}
+    #creative-msg[data-error=true] {color:#fda4af}
+    #creative-form .specs {color:#a8eaff;margin:6px 0}
+    @media(max-width:510px){.create-modes button {padding:7px 2px;font-size:12px} #creative-options button {padding:8px;font-size:13px}}
+    #paper-toggle {margin:14px 0 8px}
+    #portrait-box .btn {width:100%;margin:10px 0 4px}
+    #portrait-box textarea {min-height:66px}
+    #portrait-box .steps {display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin:14px 0 8px}
+    #portrait-box .steps i {height:1px;flex:1;background:var(--border)}
+    #portrait-box [aria-current=step] {color:#a8eaff;font-weight:600}
+    #portrait-card {border:1px solid var(--border);border-radius:14px;overflow:hidden;text-align:center;margin-top:12px}
+    #portrait-proof {display:block;width:100%;height:232px;object-fit:contain;background:radial-gradient(ellipse,#fff8e3,#f5d9b5)}
+    #portrait-card footer {display:flex;align-items:center;gap:14px;padding:10px 12px;font-size:13px}
+    #portrait-card strong {margin-right:auto}
+    #portrait-card a,#portrait-card button {color:var(--accent);cursor:pointer;font:inherit;border:0;padding:0;background:none;text-decoration:none}
+    #portrait-controls {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    #portrait-controls select {font-size:14px;margin-top:6px}
+    #portrait-msg {font-size:13px;line-height:1.6;color:#a8eaff;margin:6px 0;overflow-wrap:anywhere}
+    #portrait-msg[data-error=true] {color:#fda4af}
+    #svg-form [hidden] {display:none!important}
+    #svg-form p,#svg-msg {font-size:12px;line-height:1.6;color:var(--muted);margin:10px 0}
+    #svg-thumb {display:block;margin:auto;max-height:95px;max-width:100%}
+    #svg-name {overflow-wrap:anywhere}
+    #svg-prompt {min-height:72px}
+    @media(max-width:800px){
+      header {position:static;padding:14px 16px}
+      .brand {flex-wrap:wrap}
+      nav a.tab-btn {padding:9px 9px}
+      main {padding:16px}
+    }
+    @media(max-width:1360px){header,nav {flex-wrap:wrap;height:auto;gap:8px}}
+    .config-note:not([hidden]) {
+      margin:10px 0 12px; padding:10px 12px; border:1px solid #715333; border-radius:10px;
+      color:#ffd5a1; background:#312820; font-size:13px; line-height:1.55; overflow-wrap:anywhere;
+    }
+    .config-note strong {display:block; font-size:13px; color:#ffe1b9}
+    .config-note code {color:inherit; font-size:12px}
+    #cloud-review { color: var(--text); border: 1px solid #354457; background:#131d2d; padding:22px; border-radius:18px; width:min(480px,92vw); max-height:85dvh; }
+    #cloud-review::backdrop { background:#030711aa; backdrop-filter:blur(3px); }
+    #cloud-review h2 { margin:0 0 8px; }
+    #cloud-review .check-row { padding:12px; background:#1c283c; border-radius:10px; cursor:pointer; }
+    #cloud-review .check-row input { flex:0 0 auto; margin:0 7px 0 0; accent-color:#54bfff; }
+    #cloud-review strong { color:#f1f6ff; font-size:14px; }
+    #cloud-review small { line-height:1.6; display:block; }
+    #cloud-errors { color:#ffbd96; font-size:14px; white-space:pre-line; line-height:1.6; }
+    #cloud-review footer { display:flex; gap:10px; justify-content:flex-end; margin-top:20px; }
+    #cloud-review .btn { width:auto; }
+    #cloud-review [hidden] { display:none!important; }
+    #normal-form .row>* { min-width:0; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <h1>Open Motion Studio</h1>
+      <span>SVG · 本地 / 云端</span>
+    </div>
+    <nav>
+      <a class="tab-btn active" data-tab="create" href="/create">新建生成</a>
+      <a class="tab-btn" data-tab="library" href="/library">全部成片 &amp; 单镜精修</a>
+      <a class="tab-btn" data-tab="rig" href="/rig">自动骨骼</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="view" id="view-rig">
+      <div class="grid-2">
+        <div class="card">
+          <h2>单角色自动绑定 · 试验版</h2>
+          <p>选择一张完整站姿图，保留双脚或四爪。优先使用透明底插画，照片建议背景简单。</p>
+          <label for="rig-input">PNG / JPEG / WebP · 最大 12 MB、1600 万像素</label>
+          <input type="file" id="rig-input" accept="image/jpeg,image/png,image/webp">
+          <label for="rig-provider">骨骼识别</label>
+          <select id="rig-provider">
+            <option value="local">本机 RTMLib</option>
+            <option value="openai">OpenAI · GPT-5 mini</option>
+            <option value="openrouter">OpenRouter · GPT-5 mini</option>
+          </select>
+          <div id="rig-config" class="config-note" role="status" hidden></div>
+          <label id="rig-permit" hidden><input type="checkbox" id="rig-allow"> 仅本次允许把规范化图片发送到所选服务</label>
+          <button class="btn" id="rig-start" disabled style="margin:20px 0">识别并测试步态</button>
+          <div id="rig-status" role="status"></div>
+          <p style="color:var(--muted)">默认在工作台本机识别。选择 API 并授权后会发送规范化图片，结果不进成片库。正面人物测试原地踏步，侧身角色测试向前走。自动检查关节置信度、支撑点偏移、腿部过伸与脚底穿地。</p>
+        </div>
+        <div class="card">
+          <h2>绑定与动作检查</h2>
+          <p id="rig-info">识别后左侧显示静止骨架，右侧显示 4 秒动作测试。绿色关节表示支撑脚。</p>
+          <video id="rig-video" hidden muted loop playsinline controls style="aspect-ratio:12/5"></video>
+          <img id="rig-pins" hidden alt="静止骨架" style="max-height:450px;max-width:100%">
+          <p id="rig-checks"></p>
+          <div id="rig-links" style="display:flex;flex-wrap:wrap;gap:12px"></div>
+        </div>
+      </div>
+    </section>
+    <section id="view-library" class="view">
+      <div class="lib-grid">
+        <div class="run-list" id="run-list"></div>
+        <div class="card" id="run-detail">
+          <div style="color:var(--muted)">请从左侧选择一条成片播放或进行单镜精修。</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-create" class="view active">
+      <div class="grid-2">
+        <div class="card" id="create-panel" role="region" aria-labelledby="create-title" tabindex="0">
+          <h2 id="create-title">新建视频任务</h2>
+          <div class="create-modes" role="group" aria-label="生成方式">
+            <button id="mode-normal" type="button" aria-pressed="true">常规生成</button>
+            <button id="mode-svg" type="button" aria-pressed="false">SVG 动效</button>
+            <button id="mode-creative" type="button" aria-pressed="false">图片创意动画</button>
+          </div>
+          <form id="creative-form" hidden>
+            <div id="creative-config" class="config-note" role="status" hidden></div>
+            <div class="creative-row"><label for="creative-file">参考图片</label><button id="creative-remove" type="button" hidden>移除图片</button></div>
+            <button type="button" class="upload-box" id="creative-upload">
+              <img id="creative-thumb" hidden alt="所选参考图">
+              <span id="creative-name">选择一张图片，或拖到这里</span>
+              <small>PNG、JPG 或 WebP · 最大 12 MB</small>
+            </button>
+            <input hidden type="file" id="creative-file" accept="image/png,image/jpeg,image/webp">
+            <label id="creative-options-title">选择玩法</label>
+            <div id="creative-options" role="group" aria-labelledby="creative-options-title">
+              <button type="button" data-preset="paper">剪纸动画<small>通用剪纸 · Q 版人像</small></button>
+              <button type="button" data-preset="drawing">让画动起来<small>保留笔触，角色做动作</small></button>
+              <button type="button" data-preset="painter">手绘动画<small>跟着笔尖，逐笔成画</small></button>
+              <button type="button" data-preset="storybook">绘本动画<small>为主角编一段小故事</small></button>
+              <button type="button" data-preset="free">自由创作<small>自定风格、动作与镜头</small></button>
+            </div>
+            <div id="paper-toggle" class="create-modes" role="group" aria-label="剪纸方式">
+              <button id="paper-direct" type="button">通用剪纸</button>
+              <button id="paper-portrait" type="button">Q 版人像 · 先预览</button>
+            </div>
+            <div id="portrait-box" hidden>
+              <div class="steps"><span>1 生成头像</span><i></i><span>2 确认人像</span><i></i><span>3 制作动画</span></div>
+              <small>请选清晰的单人正面照。系统会根据发型、眼镜和服饰等特征绘制 Q 版半身像。</small>
+              <label for="portrait-note">造型要求（选填）</label>
+              <textarea id="portrait-note" maxlength="400" placeholder="例如，保留圆框眼镜，发侧加一朵红梅"></textarea>
+              <small>每次生成头像都会将图片和要求发给 OpenRouter 的 GPT-6.3 Astra。预览稿仅本页可用，保留 1 小时，刷新后需重新生成。</small>
+              <button type="button" class="btn" id="portrait-start">检查并授权生成 Q 版人像</button>
+              <div id="portrait-card" hidden>
+                <img id="portrait-proof" alt="Q 版人像预览">
+                <footer><strong id="portrait-title">人像预览</strong><a id="portrait-svg" download="Q版人像.svg">保存 SVG</a><button type="button" id="portrait-png">保存 PNG</button></footer>
+              </div>
+              <button type="button" class="btn" id="portrait-confirm" hidden>确认使用此人像</button>
+              <div id="portrait-film" hidden>
+                <div id="portrait-controls">
+                  <label>剪纸场景<select id="portrait-scene"><option value="plum">红梅花窗</option><option value="jade">翠竹月影</option><option value="night">星夜花灯</option></select></label>
+                  <label>人物动作<select id="portrait-motion"><option value="butterfly">追蝶微笑</option><option value="nod">点头致意</option><option value="blink">轻眨浅笑</option></select></label>
+                </div>
+                <small class="specs">12 秒 · 16:9 · 720p · 30 fps · 无声 MP4</small>
+                <small>使用已确认的画稿，无需再次识图。成片会在工作台共享，原图和造型要求不进作品库。</small>
+                <button type="button" class="btn" id="portrait-render">生成剪纸动画 · 加入作品库</button>
+              </div>
+              <div id="portrait-msg" role="status"></div>
+            </div>
+            <div id="creative-direct">
+            <div class="creative-row"><label for="creative-topic">创意描述</label><button type="button" id="creative-reset">恢复示例</button></div>
+            <textarea id="creative-topic" maxlength="2000" required placeholder="描述画面中谁在动、怎么动，以及最后停在哪里"></textarea>
+            <small class="specs">12 秒 · 16:9 · 720p · 30 fps · 无声 MP4</small>
+            <small>提交时将这张图和描述发给 OpenRouter 的 GPT-6.3 Astra。模型会重绘为 SVG，细节可能变化。成片和描述在工作台共享，原图不进作品库。</small>
+            <button id="creative-submit" class="btn">检查并授权生成动画</button>
+            </div>
+            <div id="creative-msg" role="status"></div>
+          </form>
+          <form id="svg-form" hidden>
+            <label for="svg-file">图片或矢量母版</label>
+            <label class="upload-box" id="svg-upload" for="svg-file">
+              <img id="svg-thumb" hidden alt="所选素材预览">
+              <span id="svg-name">选择 PNG、JPG 或 SVG · 最大 12 MB</span>
+            </label>
+            <input hidden type="file" id="svg-file" accept=".png,.jpg,.jpeg,.svg">
+            <label for="svg-planner">动效编排</label>
+            <select id="svg-planner">
+              <option value="basic" selected>基础模式 · Unlimited Motion 预设</option>
+              <option value="local">本地 AI · Qwen3-VL</option>
+              <option value="openrouter">云端 AI · GPT-6.3（OpenRouter）</option>
+            </select>
+            <label for="svg-kind">主体类型</label>
+            <select id="svg-kind"><option value="human">人物</option><option value="animal">动物</option><option value="object">器物</option><option value="multi-object">多物品 · 分层动效</option></select>
+            <div id="svg-raster">
+              <label><input id="svg-stylize" type="checkbox"> 插画预处理 · Seedream 4.5</label>
+              <select id="svg-style" style="margin-top:8px" aria-label="插画风格" hidden><option>Q版可爱卡通</option><option>扁平绘本插画</option><option>清新赛璐璐</option><option>极简几何矢量</option></select>
+              <label for="svg-engine">SVG 转换</label>
+              <select id="svg-engine">
+                <option value="mlx-q8" selected>Unlimited-SVG · 本地 MLX Q8</option>
+                <option value="qianfan">Unlimited-SVG · 千帆</option>
+                <option value="gpt-6.3">GPT-6.3 · OpenRouter 分层转换</option>
+              </select>
+              <label><input type="checkbox" id="svg-matte" checked> 自动去背景</label>
+            </div>
+            <p id="svg-direct" hidden>直接使用 SVG 原有图层，跳过插画和矢量转换。</p>
+            <div id="svg-basic">
+              <label for="svg-preset">预设动作</label>
+              <select id="svg-preset" aria-describedby="svg-basic-help">
+                <option value="hop" data-kinds="animal human object">小跳后落地</option>
+                <option value="tilt" data-kinds="animal human">好奇歪头</option>
+                <option value="nod" data-kinds="animal">轻轻点头</option>
+                <option value="wave" data-kinds="human">挥手问好</option>
+                <option value="sway" data-kinds="object">轻轻摇摆</option>
+                <option value="float" data-kinds="object">悬浮后停稳</option>
+              </select>
+              <p id="svg-basic-help">Unlimited Motion 按轮廓绑定骨骼，使用预设关键帧。导入单主体 SVG 无需下载模型。自定义动作和多物品请切换到 AI 编排。</p>
+            </div>
+            <div id="svg-ai" hidden>
+              <label for="svg-recognizer">图层识别</label>
+              <select id="svg-recognizer">
+                <option value="local" selected>Qwen3-VL · 本地</option>
+                <option value="structure">读取已有图层 · 本地</option>
+                <option value="openrouter">GPT-6.3 · OpenRouter</option>
+              </select>
+              <label for="svg-driver">SVG Motion · 动效驱动</label>
+              <select id="svg-driver" aria-describedby="svg-driver-help">
+                <option value="gpt">原生 SVG 图层动效</option>
+                <option value="rig">DWPose-133 · 骨骼点动效</option>
+                <option value="both">双路对比 · 图层 + 骨骼点</option>
+              </select>
+              <p id="svg-driver-help"></p>
+            </div>
+            <small id="svg-route" aria-live="polite"></small>
+            <div id="svg-config" class="config-note" role="status" hidden></div>
+            <div id="svg-description" hidden>
+              <label for="svg-prompt">动效描述</label>
+              <textarea required id="svg-prompt" maxlength="2000" placeholder="描述主体如何运动，或选择下方快捷动作"></textarea>
+              <div id="svg-actions"></div>
+            </div>
+            <label>画面比例</label>
+            <div class="create-modes" id="svg-ratios" role="group" aria-label="画面比例">
+              <button type="button" aria-pressed="true">9:16</button><button type="button">3:4</button><button type="button">1:1</button><button type="button">16:9</button>
+            </div>
+            <div class="svg-pair">
+              <label>时长（秒）<input type="number" id="svg-duration" min="1" max="15" step="1" value="5" list="svg-times" required></label>
+              <datalist id="svg-times"><option value="3"><option value="5"><option value="8"><option value="10"><option value="15"></datalist>
+              <label>声音<select id="svg-audio"><option value="foley">自然拟音</option><option value="score">轻快配乐</option><option value="none">静音</option></select></label>
+            </div>
+            <label for="svg-bg">背景</label>
+            <select id="svg-bg"><option value="studio">柔光棚拍</option><option value="dark">深色背景</option><option value="mountain">山景色调</option><option value="transparent">透明背景 · WebM</option></select>
+            <p>可设置 1–15 秒。透明背景导出 WebM，其他背景导出 MP4。</p>
+            <button id="svg-submit" class="btn" style="width:100%">生成 SVG 动效 · MP4</button>
+            <div id="svg-msg" role="status"></div>
+          </form>
+          <div id="normal-form">
+          <small id="provider-note" aria-live="polite"></small>
+          <div id="normal-config" class="config-note" role="status" hidden></div>
+          <label for="in-topic">主题 / Query</label>
+          <textarea id="in-topic" placeholder="描述你想生成的视频，或点击下方示例填入后修改"></textarea>
+          <div class="query-examples" role="group" aria-label="示例 Query">
+            <span>配图示例</span><div id="query-image"></div>
+            <span>纯文字示例</span><div id="query-text"></div>
+          </div>
+          <button type="button" hidden id="query-restore">恢复原输入</button>
+
+          <label id="normal-image-label">可选参考图片</label>
+          <div class="upload-box" id="upload-box">
+            点击选择图片（PNG / JPG）
+            <input type="file" id="in-file" accept="image/*" style="display:none" />
+            <div id="upload-preview"></div>
+          </div>
+
+          <div class="row">
+            <div>
+              <label for="in-image-mode">带图策略</label>
+              <select id="in-image-mode">
+                <option value="original">保留原图 · 本地运镜</option>
+                <option value="auto">自动识别 · 示意图分层 / 步态骨骼</option>
+                <option value="auto_stride">自动骨骼 · 本地步态绑定</option>
+                <option value="diagram">示意图分层 · 多物体与实验图</option>
+                <option value="illustrate">插画去背 · Seedream</option>
+                <option value="illustrate_svg">插画去背 → 千帆 SVG</option>
+                <option value="cutout">单主体去背 · 本地</option>
+                <option value="stylized_rig">多关节矢量角色 · 云端画稿</option>
+              </select>
+              <small id="strategy-note" style="color:var(--muted)" aria-live="polite"></small>
+            </div>
+            <div>
+              <label for="in-tts">配音引擎</label>
+              <select id="in-tts" data-system-ready="0">
+                <option value="system">系统配音 · macOS</option>
+                <option value="minimax">MiniMax speech-2.8-hd</option>
+                <option value="edge">Edge-TTS 晓伊 · 在线</option>
+              </select>
+              <small id="voice-note" aria-live="polite"></small>
+            </div>
+          </div>
+
+          <div class="row">
+            <div>
+              <label>分镜数（留空自动）</label>
+              <input type="number" id="in-shots" min="1" max="6" placeholder="自动（1-4）" />
+            </div>
+            <div>
+              <label>帧率 (fps)</label>
+              <input type="number" id="in-fps" value="24" min="12" max="30" />
+            </div>
+          </div>
+
+          <label class="check-row">
+            <input type="checkbox" id="in-l3" />
+            开启 L3 自动视觉审片（DeepSeek-V4.1-Flash 四宫格自修）
+          </label>
+
+          <div style="margin-top:18px; display:flex; gap:10px;">
+            <button class="btn" id="btn-submit" style="flex:1">检查并确认云端服务</button>
+          </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="queue-head">
+            <div class="queue-title"><h2>工作台任务队列</h2><span id="queue-count" role="status"></span></div>
+            <div class="queue-pager" role="navigation" aria-label="任务队列上方分页" hidden></div>
+          </div>
+          <div id="queue-empty" style="color:var(--muted);font-size:13px;" hidden>暂无通过工作台发起的任务。</div>
+          <div id="jobs-list"></div>
+          <div class="queue-pager" role="navigation" aria-label="任务队列下方分页" hidden></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="cloud-review" aria-labelledby="cloud-title">
+    <h2 id="cloud-title">确认本次使用的云端服务</h2>
+    <small id="cloud-summary">请逐项确认发送内容。在线服务可能产生费用，授权仅对本次执行有效。</small>
+    <div id="cloud-items"></div>
+    <p id="cloud-errors" role="alert"></p>
+    <footer>
+      <button type="button" id="cloud-cancel" class="btn btn-ghost">取消</button>
+      <button type="button" id="cloud-accept" class="btn" disabled>确认授权并继续</button>
+    </footer>
+  </dialog>
+  <script>
+    const svgEl = key => document.getElementById('svg-' + key);
+    let selectedSvg = null;
+    let selectedNormal = null;
+    const missingConfig = new Set(document.documentElement.dataset.missingConfig.split(' '));
+    function showConfig(id, fields) {
+      const box = document.getElementById(id + '-config');
+      const missing = [...new Set(fields)].filter(name => missingConfig.has(name));
+      box.hidden = !missing.length;
+      box.replaceChildren();
+      if (!missing.length) return;
+      const label = document.createElement('strong');
+      label.textContent = '请先配置云端服务';
+      const names = document.createElement('code');
+      names.textContent = missing.join('、');
+      box.append(label, '在项目根目录的 .env 中填写 ', names, '，然后重启工作台。没有 .env 时，请将 .env.example 复制为 .env。');
+    }
+    showConfig('creative', ['OPENROUTER_API_KEY']);
+    const modes = ['normal','svg','creative'];
+    function selectMode(mode) {
+      if (!modes.includes(mode)) mode='normal';
+      try { sessionStorage.setItem('studio-create-mode',mode); } catch {}
+      for (const key of modes) {
+        document.getElementById(key+'-form').hidden = key!==mode;
+        document.getElementById('mode-'+key).setAttribute('aria-pressed',String(key===mode));
+      }
+    }
+    for (const mode of modes) document.getElementById('mode-'+mode).onclick = () => {
+      selectMode(mode);
+      const url = new URL(location.href);
+      if (url.searchParams.has('mode')) {
+        url.searchParams.set('mode', mode);
+        history.replaceState(history.state,'',url);
+      }
+    };
+    {
+      const el = key => document.getElementById('creative-'+key);
+      const examples = {
+        paper:'把原图变成一幅朱红剪纸。纸从中间缓缓展开，近景花枝轻摇，远景依次显露。让主体做一个小动作，最后定格成完整窗花。',
+        drawing:'保留原画的轮廓、线条和颜色。让主角眨眼、侧头看向飞来的蝴蝶，轻轻打个招呼，等蝴蝶飞远后回到原来的姿势。',
+        painter:'让小画师先画出主体外轮廓，再补上最有辨识度的细节。随着最后一笔落下，色彩慢慢铺开，画中的主体轻轻动起来。',
+        storybook:'把参考图画成温暖的绘本。一颗小星星掉进画面，主角发现它、轻轻把它送回天空，最后抬头看星星闪烁。',
+        free:''
+      };
+      const drafts = {...examples}, buttons=el('options').querySelectorAll('button');
+      const topic=el('topic'), msg=el('msg'), thumb=el('thumb'), picker=el('file'), upload=el('upload');
+      let preset, file, preview;
+      function note(text,error=false) { msg.textContent=text; msg.dataset.error=String(error); }
+      const p = key=>document.getElementById('portrait-'+key);
+      const portraitTab=document.getElementById('paper-portrait'), directTab=document.getElementById('paper-direct');
+      let portraitOn=new URLSearchParams(location.search).get('paper')==='portrait', draft={};
+      function syncPortrait() {
+        const active=preset==='paper' && portraitOn;
+        document.getElementById('paper-toggle').hidden=preset!=='paper';
+        portraitTab.setAttribute('aria-pressed',String(active));
+        directTab.setAttribute('aria-pressed',String(!active));
+        p('box').hidden=!active;
+        el('direct').hidden=active;
+        topic.required=!active;
+        p('start').textContent=draft.drawing?'正在绘制 Q 版人像…':
+          (draft.sha?'检查并授权重绘':'检查并授权生成 Q 版人像');
+        p('start').classList.toggle('btn-ghost',!!draft.sha);
+        p('card').hidden=!draft.sha;
+        p('title').textContent=draft.confirmed?'已确认人像':'人像预览';
+        p('confirm').hidden=!draft.sha || !!draft.confirmed;
+        p('film').hidden=!draft.confirmed;
+        for (const id of ['start','confirm','scene','motion','render']) p(id).disabled=!!draft.busy;
+        const step=draft.confirmed?2:(draft.sha?1:0);
+        p('box').querySelectorAll('.steps span').forEach((s,i)=>s.setAttribute('aria-current',i===step?'step':'false'));
+      }
+      function paperTab(on) {
+        portraitOn=on;
+        const url=new URL(location.href);
+        if (on) url.searchParams.set('paper','portrait');
+        else url.searchParams.delete('paper');
+        history.replaceState(history.state,'',url);
+        note('');
+        syncPortrait();
+      }
+      portraitTab.onclick=()=>paperTab(true);
+      directTab.onclick=()=>paperTab(false);
+      function portraitMessage(text,error=false) {
+        p('msg').textContent=text;
+        p('msg').dataset.error=String(error);
+      }
+      async function portraitCall(action,body) {
+        const res=await fetch('/api/paper-portrait/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+        const data=await res.json();
+        if (!res.ok) throw Error(res.status===429?'工作台繁忙，请稍后重试。':data.error||'请求失败，请重试。');
+        return data;
+      }
+      function forgetPortrait() {
+        if (draft.token) portraitCall('discard',{token:draft.token}).catch(()=>{});
+        if (draft.url) URL.revokeObjectURL(draft.url);
+        draft={};
+        p('proof').removeAttribute('src');
+        p('svg').removeAttribute('href');
+        portraitMessage('');
+        syncPortrait();
+      }
+      p('note').oninput=()=>{
+        if (!draft.token && !draft.busy) return;
+        forgetPortrait();
+        portraitMessage('造型要求已更改，请重新生成头像。');
+      };
+      function readCreativeImage(image) {
+        return new Promise((resolve,reject)=>{
+          const reader=new FileReader();
+          reader.onload=()=>resolve(reader.result);
+          reader.onerror=()=>reject(Error('图片读取失败，请重新选择。'));
+          reader.readAsDataURL(image);
+        });
+      }
+      async function withDraft(task) {
+        const d=draft;
+        if (d.busy) return;
+        d.busy=true;
+        syncPortrait();
+        try { await task(d); }
+        catch(err) {
+          if (d===draft) portraitMessage(err.message,true);
+        } finally {
+          d.busy=d.drawing=false;
+          if (d===draft) syncPortrait();
+        }
+      }
+      p('start').onclick=async ()=>{
+        if (!file) return portraitMessage('请先在上方选择一张单人照片。',true);
+        const image=file, previous=draft;
+        let consent;
+        try {
+          consent=await confirmServices({provider:'OpenRouter',portrait:true},'/api/creative/preflight');
+        } catch (err) { return portraitMessage(err.message,true); }
+        if (!consent || image!==file || previous!==draft) return;
+        note('');
+        forgetPortrait();
+        draft.drawing=true;
+        withDraft(async d=>{
+          portraitMessage('正在提取造型特征，请保留本页。');
+          const description=p('note').value.trim();
+          const image_b64=await readCreativeImage(file);
+          if (draft!==d) return;
+          const {token}=await portraitCall('start',{image_b64,provider:'OpenRouter',...consent,note:description});
+          if (draft!==d) return portraitCall('discard',{token});
+          d.token=token;
+          for (let i=0;i<240;i++) {
+            if (draft!==d) return;
+            const data=await portraitCall('preview',{token});
+            if (draft!==d) return;
+            if (data.status==='failed') throw Error(data.error);
+            if (data.svg) {
+              d.url=URL.createObjectURL(new Blob([data.svg],{type:'image/svg+xml'}));
+              p('proof').src=d.url;
+              p('svg').href=d.url;
+              await p('proof').decode();
+              if (draft!==d) return;
+              d.sha=data.sha;
+              syncPortrait();
+              portraitMessage('请核对五官、发型与衣着。可修改造型要求后重绘。');
+              if (!p('box').hidden && !el('form').hidden) p('confirm').scrollIntoView({block:'nearest'});
+              return;
+            }
+            await new Promise(resolve=>setTimeout(resolve,1500));
+          }
+          throw Error('等待头像超时，请重新生成。');
+        });
+      };
+      p('png').onclick=()=>{
+        const canvas=document.createElement('canvas');
+        canvas.width=canvas.height=1800;
+        canvas.getContext('2d').drawImage(p('proof'),0,0,1800,1800);
+        const link=document.createElement('a');
+        link.download='Q版人像.png';
+        link.href=canvas.toDataURL('image/png');
+        link.click();
+      };
+      p('confirm').onclick=()=>withDraft(async d=>{
+        const {sha}=await portraitCall('confirm',{token:d.token,sha:d.sha,confirmed:true});
+        if (draft!==d || sha!==d.sha) return;
+        d.confirmed=true;
+        syncPortrait();
+        portraitMessage('人像已锁定，选好场景和动作后再生成。');
+        p('render').scrollIntoView({block:'nearest'});
+      });
+      p('render').onclick=()=>withDraft(async d=>{
+        const {job}=await portraitCall('film',{token:d.token,sha:d.sha,share:true,scene:p('scene').value,motion:p('motion').value});
+        if (draft===d) portraitMessage(job.status==='ok'?'该组合已生成，可在作品库查看。':'已加入任务队列 · '+job.id);
+        refreshJobs(job.id).then(()=>{
+          if (innerWidth<=980 && !el('form').hidden && draft===d) document.getElementById('jobs-list').scrollIntoView({block:'start'});
+        }).catch(()=>{if (draft===d) portraitMessage('已提交，请在任务队列查看进度。')});
+      });
+      function choose(key) {
+        if (preset) drafts[preset]=topic.value;
+        preset=key;
+        for (const btn of buttons) btn.setAttribute('aria-pressed', String(btn.dataset.preset===key));
+        topic.value=drafts[key];
+        el('reset').hidden=key==='free';
+        syncPortrait();
+      }
+      for (const btn of buttons) btn.onclick=()=>choose(btn.dataset.preset);
+      choose('paper');
+      el('reset').onclick=()=>{topic.value=examples[preset];topic.focus()};
+      function pick(next) {
+        forgetPortrait();
+        if (preview) URL.revokeObjectURL(preview);
+        file=preview=null;
+        thumb.hidden=el('remove').hidden=true;
+        thumb.removeAttribute('src');
+        el('name').textContent='选择一张图片，或拖到这里';
+        picker.value='';
+        note('');
+        if (!next) return;
+        if (!['image/png','image/jpeg','image/webp'].includes(next.type) || !next.size || next.size>12*1024*1024)
+          return note('请选择 12 MB 以内的 PNG、JPG 或 WebP 图片。',true);
+        file=next;
+        preview=URL.createObjectURL(next);
+        thumb.src=preview;
+        thumb.hidden=el('remove').hidden=false;
+        el('name').textContent=next.name+' · 点击更换';
+      }
+      upload.onclick=()=>picker.click();
+      picker.onchange=()=>{if(picker.files.length) pick(picker.files[0])};
+      el('remove').onclick=()=>pick(null);
+      upload.ondragover=e=>{e.preventDefault();upload.classList.add('drag')};
+      upload.ondragleave=()=>upload.classList.remove('drag');
+      upload.ondrop=e=>{
+        e.preventDefault();upload.classList.remove('drag');
+        const files=e.dataTransfer.files;
+        if(files.length===1) pick(files[0]);
+        else {pick(null);note('每次请选择一张参考图。',true)}
+      };
+      el('form').onsubmit=async e=>{
+        e.preventDefault();
+        if (preset==='paper' && portraitOn) return;
+        if (!file) return note('请先选择参考图片。',true);
+        if (!topic.value.trim()) return note('请填写创意描述。',true);
+        const image=file, body={preset,topic:topic.value.trim(),provider:'OpenRouter'};
+        el('submit').disabled=true;
+        note('');
+        try {
+          const consent=await confirmServices({provider:body.provider},'/api/creative/preflight');
+          if (!consent || image!==file) return;
+          note('正在提交…');
+          Object.assign(body,consent);
+          body.image_b64=await readCreativeImage(image);
+          const res=await fetch('/api/creative',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+          const data=await res.json();
+          if (!res.ok) throw Error(data.error||'提交失败');
+          note('已加入任务队列 · '+data.job.id);
+          refreshJobs(data.job.id).then(()=>{
+            if (innerWidth<=980 && !el('form').hidden) document.getElementById('jobs-list').scrollIntoView({block:'start'});
+          }).catch(()=>note('任务已提交，请刷新查看进度。'));
+        } catch (err) {note(err.message,true)}
+        finally {el('submit').disabled=false}
+      };
+    }
+    {
+      const input = document.getElementById('in-topic');
+      const restore = document.getElementById('query-restore');
+      const examples = {
+        image: [
+          ["照片像素", "用上传的小猫照片给小学生讲讲，为什么照片放大后会出现小方块。先展示整张原图，保留小猫的花纹和眼睛颜色，再慢慢放大一只眼睛，用彩色像素格拼出瞳孔里的高光。最后并排展示同一张照片的高、低分辨率版本，让孩子观察哪一边的胡须更清楚。"],
+          ["冰杯水珠", "用参考图里的透明玻璃杯做一段儿童科普动画。保留杯子的形状和花纹，在旁边加一只同款杯子。两杯分别装入蓝色冰水和同色常温水，先请孩子猜哪只杯子外面会出现水珠。再放大冰杯外壁，演示空气里的水蒸气遇冷凝结，解释为什么水珠是透明的。"],
+          ["小螃蟹看海", "让图里的小螃蟹第一次去看海，保留它的壳色、钳子形状和原画风格。浪花一响，它就缩到贝壳后面。寄居蟹朋友在旁边坐下，陪它看潮水一次次退去。小螃蟹先探出一只眼睛，再伸出小钳子碰了碰泡沫。夕阳下，大浪又来了，这一次，它只往后退了半步。"],
+          ["机器人放假", "用上传的机器人全身图讲一个放假的故事。保留它的外壳颜色、脸部造型和身上的小零件。机器人给自己列了满满一页休息清单，连打盹都要掐秒表。风把清单吹上树梢，它抬头却看见一朵很像自己的云。它躺进草地，看云慢慢变成小鲸鱼。天黑时，秒表还停在零。"]
+        ],
+        text: [
+          ["七次猜数", "猜1到100的整数，怎么保证七次以内猜中？给小学生做一场彩色数字卡片游戏。让观众记住秘密数字73，主持人每次猜剩余范围的中间数，只得到偏大、偏小或猜中的提示。每轮把排除的卡片翻面，留一拍让观众猜下一步。最后用逐轮缩短的数轴说明为什么七次就够了。"],
+          ["锌铜电池", "一节锌铜电池里，电子和离子各走哪条路？给中学生做一段简洁的实验动画。画出锌片和铜片分别浸在对应的硫酸盐溶液中，用盐桥连接两杯溶液。接通外电路后，用蓝色箭头追踪电子从锌极沿导线流向铜极，再放大盐桥，展示阴离子移向锌侧、阳离子移向铜侧。最后定格对照两条路径。"],
+          ["纸鹤回家", "车票被风吹走了，能让它变成一只纸鹤带孩子回家吗？用暖色剪纸画讲一个雨夜的故事。穿黄雨衣的孩子追着车票跑到站台尽头，车票忽然折成一只纸鹤，翅膀上还印着蓝色站名。它飞过一扇扇车窗，在熟悉的站牌前停下。孩子刚看见妈妈的红伞，纸鹤就轻轻落回掌心，展开成一张车票。"],
+          ["海底借光", "讲一个怕黑的小潜水员把借来的光还给海底的故事。画面用深蓝水粉和细小的金色光点。戴橙色头盔的小潜水员向灯笼鱼借了一盏小灯，游过漆黑的岩洞。回头时，他发现鱼群正在洞口等光。他捧着灯游回去，手还有点抖。灯一归还，鱼群便排成一条发亮的小路，陪他游向月光。"]
+        ]
+      };
+      let draft = '';
+      const buttons = new Map();
+      input.addEventListener('input', () => {
+        for (const [button, prompt] of buttons) {
+          button.setAttribute('aria-pressed', String(input.value === prompt));
+        }
+      });
+      function fill(value) {
+        input.value = value;
+        input.dispatchEvent(new Event('input', {bubbles:true}));
+        input.focus({preventScroll:true});
+        input.setSelectionRange(value.length, value.length);
+      }
+      for (const [group, rows] of Object.entries(examples)) {
+        for (const [label, prompt] of rows) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = label;
+          button.title = prompt;
+          button.setAttribute('aria-pressed','false');
+          buttons.set(button, prompt);
+          button.onclick = () => {
+            if (input.value && ![...buttons.values()].includes(input.value)) {
+              draft = input.value;
+              restore.hidden = false;
+            }
+            fill(prompt);
+          };
+          document.getElementById('query-' + group).append(button);
+        }
+      }
+      restore.onclick = () => { fill(draft); restore.hidden = true; };
+    }
+    const quick = {
+      human: ['眨眼微笑','歪头挥手','轻快起跳，头发随动'],
+      animal: ['好奇歪头','轻摇尾巴','小跳后落地'],
+      object: ['轻轻摇摆','高光扫过表面','悬浮旋转后停稳'],
+      'multi-object': ['依次弹跳','错峰漂浮','逐个亮起，最后一起停稳']
+    };
+    function driverLabel(driver, planner) {
+      if (planner === 'basic') return '基础模式 · Unlimited Motion';
+      return driver === 'both' ? '左图层 / 右骨骼' : driver === 'rig' ? '骨骼点' : '原生图层';
+    }
+    function svgSettings() {
+      const imported = /\.svg$/i.test(selectedSvg?.name || '');
+      svgEl('direct').hidden = !imported;
+      svgEl('raster').hidden = imported;
+      svgEl('style').hidden = !svgEl('stylize').checked;
+      const kind = svgEl('kind').value;
+      const driver = svgEl('driver');
+      const multi = kind === 'multi-object';
+      const basic = svgEl('planner').value === 'basic';
+      svgEl('basic').hidden = !basic;
+      svgEl('ai').hidden = svgEl('description').hidden = basic;
+      svgEl('prompt').disabled = basic;
+      svgEl('preset').disabled = !basic;
+      svgEl('planner').querySelector('[value="basic"]').disabled = multi;
+      const group = svgEl('kind').querySelector('[value="multi-object"]');
+      group.disabled = basic;
+      group.textContent = basic ? '多物品 · 需要 AI 编排' : '多物品 · 分层动效';
+      const select = svgEl('preset');
+      for (const opt of select.options) {
+        opt.disabled = opt.hidden = !opt.dataset.kinds.split(' ').includes(kind);
+      }
+      if (!multi && select.selectedOptions[0]?.disabled) {
+        select.value = [...select.options].find(opt => !opt.disabled).value;
+      }
+      driver.options[1].textContent = kind === 'human' ? 'DWPose-133 · 骨骼点动效' :
+        (kind === 'animal' ? '四足骨骼点动效' : '器物骨骼点动效');
+      driver.options[1].disabled = driver.options[2].disabled = multi;
+      if (multi) driver.value = 'gpt';
+      const rigHint = kind === 'human' ? (svgEl('stylize').checked && !imported
+        ? '先生成正面全身插画。'
+        : '请用正面全身图，半身照可先用插画预处理补全。') + '自动清理 SVG 背景并收紧画布。正面朝向或双脚定位未通过时停止生成，请确保双脚分开且完整可见。' :
+        '按主体轮廓和骨架绑定关节。';
+      svgEl('driver-help').textContent = multi ? '自动分离粘连的贴纸，逐件转 SVG，分别编排图层动效。' :
+        driver.value === 'both' ? '左侧为原生图层，右侧为骨骼点。两路分别编排并合成一个视频。' + rigHint :
+        driver.value === 'rig' ? rigHint : '直接驱动 SVG 图层，适合已分层素材。';
+      const services = [], fields = [];
+      if (!imported) {
+        if (svgEl('stylize').checked) {
+          services.push('插画预处理');
+          fields.push('OPENROUTER_API_KEY');
+        }
+        if (svgEl('engine').value !== 'mlx-q8') {
+          services.push('图片转 SVG');
+          fields.push(svgEl('engine').value === 'qianfan' ? 'QIANFAN_API_KEY' : 'OPENROUTER_API_KEY');
+        }
+      }
+      for (const [key, stage] of [['recognizer','图层识别'], ['planner','动效编排']]) {
+        if (!basic && svgEl(key).value === 'openrouter') {
+          services.push(stage);
+          fields.push('OPENROUTER_API_KEY');
+        }
+      }
+      showConfig('svg', fields);
+      svgEl('route').textContent = services.length
+        ? '云端步骤为' + services.join('、') + '。提交前逐项确认发送内容。'
+        : '全程本地处理，图片和动作描述不会上传。';
+      const action = services.length ? '检查并授权云端服务' : basic ? '在本机生成预设动效' : '在本机生成 SVG 动效';
+      svgEl('submit').textContent = action + ' · ' + (svgEl('bg').value === 'transparent' ? 'WebM' : 'MP4');
+      svgEl('actions').replaceChildren(...quick[svgEl('kind').value].map(label => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = label;
+        btn.onclick = () => { svgEl('prompt').value = label; };
+        return btn;
+      }));
+    }
+    for (const key of ['kind','engine','stylize','bg','driver','matte','recognizer','planner']) svgEl(key).onchange = svgSettings;
+    svgSettings();
+    svgEl('ratios').onclick = e => {
+      if (!e.target.matches('button')) return;
+      for (const b of svgEl('ratios').children) b.setAttribute('aria-pressed', String(b === e.target));
+    };
+    svgEl('form').onsubmit = async e => {
+      e.preventDefault();
+      const file = selectedSvg;
+      const msg = svgEl('msg');
+      if (!file) { msg.textContent = '请先选择素材'; return; }
+      const body = {
+        driver:svgEl('driver').value, image_name:file.name, topic:svgEl('prompt').value.trim(), kind:svgEl('kind').value,
+        style:svgEl('style').value, stylize:svgEl('stylize').checked, engine:svgEl('engine').value,
+        remove_bg:svgEl('matte').checked, recognizer:svgEl('recognizer').value, planner:svgEl('planner').value,
+        aspect:svgEl('ratios').querySelector('[aria-pressed=true]').textContent,
+        duration:Number(svgEl('duration').value), audio:svgEl('audio').value, background:svgEl('bg').value
+      };
+      if (body.planner === 'basic') {
+        body.preset = svgEl('preset').value;
+        body.topic = svgEl('preset').selectedOptions[0].textContent;
+        body.recognizer = 'structure';
+        body.driver = 'rig';
+      }
+      svgEl('submit').disabled = true;
+      msg.textContent = '正在提交…';
+      try {
+        const consent = await confirmServices(body, '/api/svg-motion/preflight');
+        if (!consent) { msg.textContent = '未提交任务'; return; }
+        Object.assign(body, consent);
+        body.image_b64 = await new Promise((resolve,reject) => {
+          const r = new FileReader();
+          r.onload = () => resolve(r.result);
+          r.onerror = () => reject(r.error);
+          r.readAsDataURL(file);
+        });
+        const res = await fetch('/api/svg-motion',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+        const result = await res.json();
+        if (!res.ok) throw new Error(result.error);
+        msg.textContent = '已加入工作台任务队列';
+        await refreshJobs(result.job.id);
+      } catch (err) { msg.textContent = err.message; }
+      finally { svgEl('submit').disabled = false; }
+    };
+    let allRuns = [];
+    let selectedRunId = null;
+
+    const rigEl = key => document.getElementById('rig-'+key);
+    const rigFile = rigEl('input'), rigStart = rigEl('start'), rigVideo = rigEl('video');
+    const rigLocal = ['127.0.0.1','localhost'].includes(location.hostname);
+    if (!rigLocal) {
+      rigFile.disabled = true;
+      rigEl('status').innerHTML = '请在工作台主机上使用 <a style="color:var(--accent)" href="http://127.0.0.1:8765/rig">本地入口</a>。';
+    }
+    rigFile.onchange = () => {
+      rigStart.disabled = !rigFile.files.length;
+      rigVideo.pause();
+      rigVideo.removeAttribute('src');
+      rigVideo.load();
+      rigVideo.hidden = rigEl('pins').hidden = true;
+      rigEl('links').replaceChildren();
+      for (const key of ['status','checks','info']) rigEl(key).textContent = '';
+    };
+    rigEl('provider').onchange = () => {
+      const service = rigEl('provider').value;
+      rigEl('permit').hidden = service === 'local';
+      showConfig('rig', service === 'local' ? [] : [service === 'openai' ? 'OPENAI_API_KEY' : 'OPENROUTER_API_KEY']);
+      rigEl('allow').checked = false;
+      rigFile.onchange();
+    };
+    rigFile.addEventListener('change', () => { rigEl('allow').checked=false; });
+    rigStart.onclick = async () => {
+      const file = rigFile.files[0];
+      if (!file) return;
+      rigFile.onchange();
+      rigStart.disabled = rigFile.disabled = true;
+      rigEl('status').textContent = '工作台正在识别关节、检查落脚并生成预览…';
+      try {
+        if (file.size > 12*1024**2) throw Error('请选择 12 MB 以内的文件');
+        const provider=rigEl('provider').value;
+        const headers={'Content-Type':'application/octet-stream'};
+        if (provider!=='local') {
+          if (!rigEl('allow').checked) throw Error('请授权发送本张图片');
+          headers['X-Pose-Provider']=provider;
+          headers['X-Image-Consent']='yes';
+        }
+        rigEl('allow').checked=false;
+        const res = await fetch('/api/auto-rig', {method:'POST',headers,body:file});
+        const m = await res.json();
+        if (!res.ok) throw Error(m.error);
+        const warn = m.warnings.length > 0;
+        rigEl('status').textContent = warn ? '需复核 · '+m.warnings.join('，') : '已生成测试片 · 请检查脚掌与画稿接缝';
+        rigEl('info').textContent = [m.kind==='human'?'双足人物':'四足动物',
+          ({front:'正面',left:'朝左',right:'朝右',unknown:'朝向不明'})[m.view],
+          ({march:'原地踏步',walk:'侧身行走',paw:'四足短步',long:'四足长步'})[m.motion],
+          m.pose,m.matte].join(' · ');
+        if (m.checks) rigEl('checks').textContent = '支撑点偏移 '+m.checks.slip_px+' px · 最大伸长 '+(m.checks.stretch*100).toFixed(1)+'% · 穿地 '+m.checks.floor_px+' px。仅检测骨架轨迹，画稿遮挡和肢体穿插仍需目检。';
+        if (m.attempts?.length>1) rigEl('checks').textContent += ' 已自动调整步幅至 '+Math.round(m.attempts.at(-1).step_scale*100)+'%。';
+        if (m.silhouette) {
+          const frames=m.silhouette.flagged_frames;
+          rigEl('checks').textContent += ' 最大分离面积占比 '+(100*m.silhouette.detached_max).toFixed(2)+'%。';
+          if (frames.length) rigEl('status').textContent='需复核 · '+frames.length+' 帧疑似画稿断裂，首次出现在 '+(frames[0]/24).toFixed(2)+' 秒';
+        }
+        if (!warn && m.kind==='animal') {
+          const heights=m.chains.map(([i,j,k])=>m.points[k][1]);
+          const leg=m.chains.reduce((total,[i,j,k])=>total+m.points[k][1]-m.points[i][1],0)/m.chains.length;
+          if (Math.max(...heights)-Math.min(...heights)>.4*leg) {
+            rigEl('status').textContent='需复核 · 原图四爪高差较大，强制落地可能使腿部变形。建议换用四足着地的侧身图。';
+          }
+        }
+        if (warn) {
+          rigEl('pins').src=m['pins.png'];
+          rigEl('pins').hidden=false;
+        } else {
+          rigVideo.src=m['preview.mp4'];
+          rigVideo.hidden=false;
+          rigVideo.play().catch(()=>{});
+        }
+        for (const [name,title] of [['rig.json','骨架 JSON'],['pins.png','关节图'],['preview.mp4','测试片 MP4']]) {
+          if (!m[name]) continue;
+          const link=document.createElement('a');
+          link.href=m[name];link.download=name;link.textContent='下载'+title;
+          link.className='tab-btn';rigEl('links').append(link);
+        }
+      } catch(err) {rigEl('status').textContent=err.message;}
+      finally {rigStart.disabled=rigFile.disabled=false;}
+    };
+    // The navigation can wrap while the create view still has two columns.
+    const studioHeader = document.querySelector('header');
+    const createPanel = document.getElementById('create-panel');
+    if ('ResizeObserver' in window) {
+      new ResizeObserver(() => {
+        createPanel.style.setProperty('--header-height', studioHeader.getBoundingClientRect().height + 'px');
+      }).observe(studioHeader);
+    }
+    const tabs = [...document.querySelectorAll('header [data-tab]')];
+    function syncTabFromURL() {
+      const legacy = tabs.find(tab => '#' + tab.dataset.tab === location.hash);
+      if (legacy) history.replaceState(null, '', legacy.pathname + location.search);
+      const active = legacy || tabs.find(tab => tab.pathname === location.pathname) || tabs[0];
+      for (const tab of tabs) {
+        const selected = tab === active;
+        tab.classList.toggle('active', selected);
+        if (selected) tab.setAttribute('aria-current', 'page');
+        else tab.removeAttribute('aria-current');
+        document.getElementById('view-' + tab.dataset.tab).classList.toggle('active', selected);
+      }
+      if (active.dataset.tab !== 'rig') rigVideo.pause();
+      refreshActiveView();
+    }
+
+    const uploadBox = document.getElementById('upload-box');
+    const inFile = document.getElementById('in-file');
+    uploadBox.addEventListener('click', () => inFile.click());
+    // IndexedDB keeps full File objects, including SVG names and MIME types.
+    const draftDB = new Promise((resolve, reject) => {
+      const req = indexedDB.open('open-motion-drafts', 1);
+      req.onupgradeneeded = () => req.result.createObjectStore('files');
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    async function draft(key, file) {
+      const db = await draftDB;
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('files', file === undefined ? 'readonly' : 'readwrite');
+        const store = tx.objectStore('files');
+        const req = file === undefined ? store.get(key) : file ? store.put(file, key) : store.delete(key);
+        tx.oncomplete = () => resolve(req.result);
+        tx.onabort = () => reject(tx.error);
+      });
+    }
+    function bindDraft(key, input, container) {
+      const clear = document.createElement('button');
+      clear.type = 'button';
+      clear.className = 'tab-btn';
+      clear.style.marginTop = '6px';
+      clear.textContent = '移除图片并清除草稿';
+      clear.hidden = true;
+      const note = document.createElement('small');
+      note.style.cssText = 'margin-left:8px;color:var(--muted)';
+      container.after(clear, note);
+      clear.title = '清除此浏览器保存的图片，不删除任务目录中的副本';
+      let changed = false, url;
+      function show(file) {
+        if (url) URL.revokeObjectURL(url);
+        url = file ? URL.createObjectURL(file) : null;
+        clear.hidden = !file;
+        if (key === 'svg') {
+          selectedSvg = file;
+          const img = svgEl('thumb');
+          img.hidden = !file;
+          if (file) img.src = url;
+          else img.removeAttribute('src');
+          svgEl('name').textContent = file ? file.name + ' · 点击更换' : '选择 PNG、JPG 或 SVG · 最大 12 MB';
+          svgEl('msg').textContent = '';
+          svgSettings();
+        } else {
+          selectedNormal = file;
+          updateSubmit();
+          const preview = document.getElementById('upload-preview');
+          preview.replaceChildren();
+          if (file) {
+            const img = new Image();
+            img.src = url;
+            const name = document.createElement('div');
+            name.textContent = file.name;
+            preview.append(img, name);
+          }
+        }
+      }
+      async function save(file) {
+        changed = true;
+        show(file);
+        note.textContent = '';
+        try {
+          await draft(key, file);
+          note.textContent = file ? '已保存在此浏览器' : '';
+        } catch { note.textContent = '浏览器存储不可用，刷新后可能无法保留更改'; }
+      }
+      input.onchange = () => {
+        const f = input.files[0];
+        if (!f) return;
+        input.value = '';
+        if (key === 'svg' && (f.size > 12*1024**2 || !/\.(svg|png|jpe?g)$/i.test(f.name))) {
+          svgEl('msg').textContent = '请选择不超过 12 MB 的 PNG、JPG 或 SVG';
+          return;
+        }
+        save(f);
+      };
+      clear.onclick = () => save(null);
+      draft(key).then(file => {
+        if (!changed && file) {
+          show(file);
+          note.textContent = '已从此浏览器恢复';
+        }
+      }).catch(() => { note.textContent = '无法读取本地图片缓存'; });
+    }
+    const imageStrategy = document.getElementById('in-image-mode');
+    const speech = document.getElementById('in-tts');
+    const audit = document.getElementById('in-l3');
+    function updateSubmit() {
+      const mode = imageStrategy.value;
+      const fields = ['OPENROUTER_API_KEY'];
+      if (mode === 'illustrate_svg') fields.push('QIANFAN_API_KEY');
+      if (speech.value === 'minimax') fields.push('MINIMAX_API_KEY');
+      showConfig('normal', fields);
+      const compact = Boolean(selectedNormal && ['original','auto_stride'].includes(mode));
+      audit.disabled = compact;
+      if (compact) audit.checked = false;
+      audit.parentElement.style.display = compact ? 'none' : '';
+      document.getElementById('provider-note').textContent = compact
+        ? 'OpenRouter · GPT-6.3 Astra 看缩略图并编排分镜，本机合成。'
+        : 'OpenRouter · GPT-6.3 Astra 生成分镜和动画代码，本机渲染。';
+      document.getElementById('normal-image-label').textContent =
+        (mode==='original'||mode==='auto') ? '可选参考图片' : '参考图片（此策略需要图片）';
+      document.getElementById('strategy-note').textContent = ({
+        original: '发送缩略图供编导识图，原图在本机合成。',
+        auto: '按内容选择分层、识图或绑定，可能发送图片至 OpenRouter。',
+        auto_stride: '本机绑定站姿角色并驱动步态。需已安装姿态权重。',
+        diagram: '本机提取色块。云端编导仅接收布局摘要。',
+        cutout: '本机去背，保留透明主体。',
+        stylized_rig: '根据主体彩色特征生成矢量角色和动作。',
+        illustrate: '发送参考图和主题至 OpenRouter，生成插画后本地去背。',
+        illustrate_svg: 'OpenRouter 生成插画，千帆将去背结果转为 SVG。'
+      })[mode];
+      document.getElementById('voice-note').textContent = ({
+        system:'macOS 系统语音，本地合成。',
+        edge:'旁白发给 Microsoft，无需 Key。',
+        minimax:'旁白发给 MiniMax，需要 API Key。'
+      })[speech.value];
+    }
+    imageStrategy.value = 'auto';
+    speech.value = speech.dataset.systemReady === '1' ? 'system' : 'minimax';
+    for (const field of [speech, imageStrategy]) field.addEventListener('change', updateSubmit);
+    updateSubmit();
+
+    async function confirmServices(request, endpoint='/api/generate/preflight') {
+      const res = await fetch(endpoint, {
+        method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(request)
+      });
+      const {services,errors,error} = await res.json();
+      if (!res.ok) throw new Error(error || '服务检查失败');
+      if (!services.length && !errors.length) return {cloud_consent:false, approved_services:[]};
+      const modal = document.getElementById('cloud-review');
+      if (modal.open) return null;
+      const list = document.getElementById('cloud-items');
+      const accept = document.getElementById('cloud-accept');
+      const cancel = document.getElementById('cloud-cancel');
+      document.getElementById('cloud-title').textContent = errors.length ? '请先完成配置' : '确认本次使用的云端服务';
+      document.getElementById('cloud-summary').textContent = errors.length
+        ? '任务尚未提交，没有向云端发送数据。' : '请逐项确认发送内容。在线服务可能产生费用，授权仅对本次执行有效。';
+      document.getElementById('cloud-errors').textContent = errors.join('\n');
+      cancel.textContent = errors.length ? '知道了' : '取消';
+      list.replaceChildren();
+      accept.hidden = Boolean(errors.length);
+      accept.disabled = true;
+      const checks = services.map(service => {
+        const row=document.createElement('label'), check=document.createElement('input');
+        row.className='check-row';
+        check.type='checkbox';
+        check.value=service.id;
+        check.disabled=Boolean(errors.length);
+        const copy=document.createElement('span'), name=document.createElement('strong'), details=document.createElement('small');
+        name.textContent=service.name;
+        details.textContent=service.data;
+        copy.append(name, details);
+        row.append(check,copy);
+        list.append(row);
+        check.onchange=()=>{accept.disabled=!checks.every(el=>el.checked);};
+        return check;
+      });
+      return new Promise(resolve=>{
+        modal.returnValue='';
+        cancel.onclick=()=>modal.close('cancel');
+        accept.onclick=()=>modal.close('allow');
+        modal.onclose=()=>resolve(modal.returnValue==='allow' && !errors.length && checks.every(el=>el.checked)
+          ? {cloud_consent:true,approved_services:checks.map(el=>el.value)} : null);
+        modal.showModal();
+      });
+    }
+    bindDraft('normal', inFile, uploadBox);
+    bindDraft('svg', svgEl('file'), svgEl('upload'));
+    let savedMode;
+    try { savedMode=sessionStorage.getItem('studio-create-mode'); } catch {}
+    selectMode(new URLSearchParams(location.search).get('mode') || savedMode);
+
+    document.getElementById('btn-submit').addEventListener('click', async () => {
+      const topic = document.getElementById('in-topic').value.trim();
+      if (!topic) { alert('请输入主题或 Query'); return; }
+      const file = selectedNormal;
+      const btn = document.getElementById('btn-submit');
+      const request = {
+        topic, provider: 'openrouter', image_mode: imageStrategy.value, tts: speech.value,
+        shots: document.getElementById('in-shots').value || null,
+        fps: Number(document.getElementById('in-fps').value || 24),
+        l3_audit: audit.checked && !audit.disabled,
+        has_image: Boolean(file), image_name: file?.name || null
+      };
+      btn.disabled = true;
+      try {
+        const consent=await confirmServices(request);
+        if (!consent) return;
+        const image_b64 = file ? await new Promise((resolve,reject)=>{
+          const reader=new FileReader();
+          reader.onload=()=>resolve(reader.result);
+          reader.onerror=()=>reject(reader.error);
+          reader.readAsDataURL(file);
+        }) : null;
+        const res = await fetch('/api/generate', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({...request,...consent,image_b64})
+        });
+        const data = await res.json();
+        if (!res.ok) alert(data.error || '提交失败');
+        else await refreshJobs(data.job.id);
+      } catch (error) {
+        alert(error.message);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function deleteButton(url) {
+      return url ? `<button type="button" class="video-delete" data-video="${esc(url)}">删除视频</button>` : '';
+    }
+    const undoBox = document.createElement('div');
+    undoBox.id = 'undo-video';
+    undoBox.hidden = true;
+    undoBox.innerHTML = '视频已删除　<button class="btn">撤销</button>';
+    document.body.appendChild(undoBox);
+    let undoTimer;
+    async function moveVideo(url, restore = false, title = '') {
+      const item = allRuns.find(r => r.mp4_url === url);
+      if (!restore && !confirm(`确认删除「${item?.title || title || url}」？视频将从所有列表移除，保留素材和分镜。`)) return;
+      try {
+        const res = await fetch('/api/video/' + (restore ? 'restore' : 'delete'), {
+          method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({url})
+        });
+        if (!res.ok) throw new Error((await res.json()).error);
+        clearTimeout(undoTimer);
+        undoBox.hidden = restore;
+        if (!restore) {
+          undoBox.querySelector('button').onclick = () => moveVideo(url, true);
+          undoTimer = setTimeout(() => undoBox.hidden = true, 15000);
+        }
+        await refreshActiveView();
+      } catch (err) { alert(err.message); }
+    }
+    document.addEventListener('click', e => {
+      const btn = e.target.closest('button[data-video]');
+      if (btn) moveVideo(btn.dataset.video, false, btn.parentElement.querySelector('.job-topic')?.textContent);
+    });
+
+    async function refreshRuns() {
+      const res = await fetch('/api/runs');
+      const data = await res.json();
+      allRuns = data.runs || [];
+      if (!allRuns.some(r => r.id === selectedRunId)) {
+        selectedRunId = allRuns[0]?.id || null;
+        renderRunDetail();
+      }
+      const list = document.getElementById('run-list');
+      list.innerHTML = allRuns.map(r => `
+        <div class="run-row ${r.id === selectedRunId ? 'selected' : ''}" data-id="${esc(r.id)}">
+          <div class="run-row-title">${esc(r.title)}</div>
+          <div class="run-row-meta">
+            <span>${esc(r.id)}</span>
+            <span>${r.duration}s · ${r.fps}fps</span>
+            <span>${r.driver ? driverLabel(r.driver, r.planner) : esc(r.image_mode)}</span>
+          </div>
+        </div>
+      `).join('');
+      list.querySelectorAll('.run-row').forEach(el => {
+        el.addEventListener('click', () => {
+          selectedRunId = el.dataset.id;
+          renderRunDetail();
+          refreshRuns();
+        });
+      });
+      if (!selectedRunId && allRuns.length > 0) {
+        selectedRunId = allRuns[0].id;
+        renderRunDetail();
+      }
+    }
+
+    function renderRunDetail() {
+      const run = allRuns.find(r => r.id === selectedRunId);
+      const box = document.getElementById('run-detail');
+      if (!run) { box.textContent = "暂无成片"; return; }
+      box.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap;">
+          <div>
+            <h2 style="margin:0;">${esc(run.title)}</h2>
+            <div style="font-size:13px;color:var(--muted);margin-top:4px;">${esc(run.topic)}</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${run.driver ? `<span class="badge">${driverLabel(run.driver, run.planner)}</span>` : ''}
+            <span class="badge accent">${esc(run.image_mode)}</span>
+            <span class="badge">${run.duration}s · ${run.fps}fps</span>
+            <span class="badge">${run.mp4_size_mb} MB</span>
+            ${['creative','local','photo'].includes(run.mode) ? `<a class="badge accent" href="${esc(run.mp4_url)}" download="${esc(run.id.split('/').pop())}.mp4">下载 MP4</a>` : ''}
+            ${deleteButton(run.mp4_url)}
+          </div>
+        </div>
+        <video controls preload="metadata" src="${esc(run.mp4_url)}"></video>
+        ${['local','photo'].includes(run.mode) ? '<h2 style="margin-top:18px;">分镜列表</h2>' : run.shots.length ? '<h2 style="margin-top:18px;">分镜列表 &amp; 单镜局部精修（--edit）</h2>' : ''}
+        ${(run.shots || []).map(s => `
+          <div class="shot-card">
+            <div style="display:flex;justify-content:space-between;font-size:13px;">
+              <strong>${esc(s.id)} · ${esc(s.title)}</strong>
+              <span style="color:var(--muted)">${s.start_s}s – ${(s.start_s + s.duration).toFixed(2)}s</span>
+            </div>
+            <div style="font-size:13px;color:#cbd5e1;margin-top:6px;">${esc(s.narration)}</div>
+            ${['local','photo'].includes(run.mode) ? '' : `<div class="shot-edit-bar">
+              <input type="text" id="note-${esc(s.id)}" placeholder="输入自然语言精修意见（例如：让主角再向右走两步）" />
+              <button class="btn btn-ghost" onclick="submitShotEdit('${esc(run.run_dir)}','${esc(s.id)}')">精修此镜</button>
+            </div>`}
+          </div>
+        `).join('')}
+      `;
+    }
+
+    async function submitShotEdit(runDir, shotId) {
+      const input = document.getElementById('note-' + shotId);
+      const note = (input?.value || '').trim();
+      if (!note) { alert('请先输入精修意见'); return; }
+      let consent;
+      try { consent = await confirmServices({edit:true}); }
+      catch (error) { alert(error.message); return; }
+      if (!consent) return;
+      const res = await fetch('/api/edit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ run_dir: runDir, shot_id: shotId, note, ...consent }),
+      });
+      const data = await res.json();
+      if (!res.ok) alert(data.error || '提交失败');
+      else {
+        input.value = '';
+        alert('已提交单镜精修任务 ' + data.job.id + '，可在「新建生成 → 任务队列」查看进度！');
+        refreshJobs(data.job.id);
+      }
+    }
+
+    function jobError(job) {
+      if (!job.error) return '';
+      if (job.error.includes('complete self-contained SVG')) {
+        const hint = job.settings?.kind === 'multi-object' ? '请将密集物品分开，或导入分层 SVG。' : '可重试转换，或导入已有 SVG。';
+        return '<div class="job-err">SVG 转换服务未返回完整文件。' + hint + '</div>';
+      }
+      return `<div class="job-err">${esc(job.stage || '')} ${esc(job.error)}</div>`;
+    }
+
+    document.getElementById('jobs-list').addEventListener('click', async event => {
+      const resumeBtn = event.target.closest('[data-resume-job]');
+      if (resumeBtn) {
+        resumeBtn.disabled = true;
+        try {
+          const consent = await confirmServices({resume_id:resumeBtn.dataset.resumeJob});
+          if (!consent) return;
+          const response = await fetch('/api/jobs/resume', {
+            method:'POST', headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({id:resumeBtn.dataset.resumeJob,...consent})
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || '续跑失败');
+          await refreshJobs();
+        } catch (error) { alert(error.message); }
+        finally { resumeBtn.disabled = false; }
+        return;
+      }
+      const button = event.target.closest('[data-remove-job]');
+      if (!button) return;
+      const detail = button.dataset.running === 'true' ? '生成将继续，完成后可在全部成片查看。' : '已生成的视频和素材会保留。';
+      if (!confirm('从任务队列移除记录？本机素材和成片会保留。' + detail)) return;
+      button.disabled = true;
+      try {
+        const response = await fetch('/api/jobs/delete', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({id:button.dataset.removeJob})
+        });
+        if (!response.ok) throw new Error((await response.json()).error);
+        await refreshJobs();
+      } catch (error) { alert(error.message); }
+      finally { button.disabled = false; }
+    });
+    const closedProofs = new Set();
+    function vectorProof(j) {
+      if (!j.vector_preview) {
+        return j.status === 'running' && ['illustrate_svg','unlimited_svg'].includes(j.image_mode)
+          ? '<div class="vector-proof">正在准备 SVG 预览…</div>' : '';
+      }
+      return `<details class="vector-proof" data-proof="${esc(j.id)}" ${closedProofs.has(j.id)?'':'open'}>
+        <summary>SVG 转换效果</summary>
+        <img loading="lazy" src="${esc(j.vector_preview)}" alt="SVG 转换效果">
+      </details>`;
+    }
+    document.getElementById('jobs-list').addEventListener('toggle', e => {
+      const id = e.target.dataset.proof;
+      if (id) e.target.open ? closedProofs.delete(id) : closedProofs.add(id);
+    }, true);
+    function formatElapsed(sec) {
+      if (typeof sec !== 'number' || !Number.isFinite(sec) || sec < 0) return '';
+      const s = Math.round(sec);
+      if (s < 60) return `${s} 秒`;
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      if (m < 60) return r ? `${m} 分 ${r} 秒` : `${m} 分`;
+      const h = Math.floor(m / 60);
+      const rm = m % 60;
+      return `${h} 小时 ${rm} 分`;
+    }
+    function formatJobMeta(j) {
+      const parts = [j.id];
+      if (j.created_at) parts.push(j.created_at);
+      if (j.status === 'running') {
+        if (typeof j.elapsed_s === 'number') parts.push(`已耗时 ${formatElapsed(j.elapsed_s)}`);
+      } else if (typeof j.elapsed_s === 'number') {
+        parts.push(`耗时 ${formatElapsed(j.elapsed_s)}`);
+      }
+      return parts.join(' · ');
+    }
+    function jobProgressPct(j) {
+      if (typeof j.progress_pct === 'number' && Number.isFinite(j.progress_pct)) {
+        return Math.max(2, Math.min(99, Math.round(j.progress_pct)));
+      }
+      return 5;
+    }
+    function jobProgressStage(j) {
+      return j.stage || (j.kind === 'edit' ? '正在精修镜头…' : '正在生成视频…');
+    }
+    function renderJobProgress(j) {
+      if (j.status === 'ok' && j.stage_seconds) {
+        const labels = {plan:'分镜',audio_assets:'素材和配音',planning:'素材和分镜',speech:'配音',shared:'共享场景',shots:'镜头和质检',assembly:'组装',queue:'渲染排队',render:'渲染编码'};
+        const rows = Object.entries(labels).filter(([k])=>j.stage_seconds[k] != null)
+          .map(([k,label])=>label+' '+formatElapsed(j.stage_seconds[k]));
+        return '<details style="margin-top:8px;color:var(--muted);font-size:13px"><summary style="cursor:pointer">耗时明细</summary><p>'+rows.join(' · ')+'</p></details>';
+      }
+      if (j.status !== 'running') return '';
+      const pct = jobProgressPct(j);
+      const stage = jobProgressStage(j);
+      return `<div class="job-progress" data-progress-job="${esc(j.id)}">
+        <div class="job-progress-top">
+          <span class="job-progress-stage">${esc(stage)}</span>
+          <span class="job-progress-pct">${pct}%</span>
+        </div>
+        <div class="job-progress-track"><div class="job-progress-fill" style="width:${pct}%"></div></div>
+      </div>`;
+    }
+    const queuePageSize = 10;
+    const queueList = document.getElementById('jobs-list');
+    const queueCount = document.getElementById('queue-count');
+    const queuePagers = document.querySelectorAll('.queue-pager');
+    let queueRequest = 0, queuePage = 1, queueTarget = 1, queueLoading = false;
+
+    for (const pager of queuePagers) {
+      pager.innerHTML = `
+        <button type="button" aria-controls="jobs-list">上一页</button>
+        <select aria-label="任务页码" aria-controls="jobs-list"></select>
+        <button type="button" aria-controls="jobs-list">下一页</button>`;
+      const [prev, select, next] = pager.children;
+      prev.onclick = () => goToQueuePage(queuePage - 1);
+      next.onclick = () => goToQueuePage(queuePage + 1);
+      select.onchange = () => goToQueuePage(Number(select.value));
+    }
+
+    async function goToQueuePage(page) {
+      queueTarget = page;
+      if (!await refreshJobs()) return;
+      const top = document.querySelector('.queue-head').getBoundingClientRect().top;
+      const offset = document.querySelector('header').offsetHeight + 16;
+      if (top < offset) window.scrollBy(0, top - offset);
+    }
+
+    async function refreshJobs(focusId) {
+      const request = ++queueRequest;
+      const params = new URLSearchParams({page:queueTarget, page_size:queuePageSize});
+      if (focusId) params.set('focus_id', focusId);
+      queueLoading = true;
+      try {
+        const res = await fetch('/api/jobs?' + params, {cache:'no-store'});
+        if (!res.ok) throw Error(res.status);
+        const data = await res.json();
+        if (request !== queueRequest) return false;
+        if (!data.page || !data.pages || !Array.isArray(data.jobs)) throw Error('无效的分页结果');
+        queueTarget = queuePage = data.page;
+        renderQueuePage(data);
+        return true;
+      } catch (err) {
+        if (request !== queueRequest) return false;
+        queueTarget = queuePage;
+        for (const pager of queuePagers) pager.querySelector('select').value = queuePage;
+        queueCount.textContent = '读取失败，稍后自动重试';
+        return false;
+      } finally {
+        if (request === queueRequest) queueLoading = false;
+      }
+    }
+
+    function renderQueuePage({jobs, total, pages, page_size}) {
+      const start = (queuePage - 1) * page_size;
+      const count = pages > 1 ? `${start + 1}–${start + jobs.length} / 共 ${total} 条` : `共 ${total} 条`;
+      if (queueCount.textContent !== count) queueCount.textContent = count;
+      for (const pager of queuePagers) {
+        pager.hidden = pages === 1;
+        const [prev, select, next] = pager.children;
+        if (select.length !== pages) {
+          select.replaceChildren(...Array.from({length: pages}, (_, i) => new Option(`第 ${i + 1} / ${pages} 页`, i + 1)));
+        }
+        select.value = queuePage;
+        prev.disabled = queuePage === 1;
+        next.disabled = queuePage === pages;
+      }
+
+      // Keep unchanged players and expanded details mounted across polling and deletions.
+      const visible = new Set(jobs.map(j => j.id));
+      const cards = new Map();
+      for (const card of [...queueList.children]) {
+        if (!visible.has(card.dataset.id)) card.remove();
+        else cards.set(card.dataset.id, card);
+      }
+      document.getElementById('queue-empty').hidden = total > 0;
+      jobs.forEach((j, index) => {
+        let card = cards.get(j.id);
+        if (!card) {
+          card = document.createElement('div');
+          card.className = 'job-item';
+          card.dataset.id = j.id;
+        }
+        if (queueList.children[index] !== card) queueList.insertBefore(card, queueList.children[index] || null);
+        const signature = JSON.stringify(j.status === 'running' ? {...j, elapsed_s:null, progress_pct:null, stage:null} : j);
+        if (card.jobSignature !== signature) {
+          card.innerHTML = renderJob(j);
+          card.jobSignature = signature;
+        } else if (j.status === 'running') {
+          const pct = jobProgressPct(j);
+          card.querySelector('.job-meta').textContent = formatJobMeta(j);
+          card.querySelector('.job-progress-stage').textContent = jobProgressStage(j);
+          card.querySelector('.job-progress-pct').textContent = `${pct}%`;
+          card.querySelector('.job-progress-fill').style.width = `${pct}%`;
+        }
+      });
+    }
+
+    function renderJob(j) {
+      const supported = (j.provider ?? 'openrouter') === 'openrouter';
+      const model = supported ? 'OpenRouter' : j.provider === 'local' ? '历史本地任务' : '旧版模型（已停用）';
+      return `
+          <div class="job-head">
+            <span class="job-meta" data-job-id="${esc(j.id)}" style="font-size:12px;color:var(--muted)">${esc(formatJobMeta(j))}</span>
+            <div style="display:flex;align-items:center;gap:8px">
+            <span class="badge ${j.status === 'ok' ? 'ok' : j.status === 'failed' ? 'failed' : 'running'}">${esc(j.status)}</span>
+            ${j.status === 'failed' && j.kind === 'generate' && supported ? `<button type="button" class="video-delete" style="border-color:#2a7d6a;color:#7bf0ca" data-resume-job="${esc(j.id)}">断点续跑</button>` : ''}
+            <button type="button" class="video-delete" data-remove-job="${esc(j.id)}" data-running="${j.status === 'running'}">删除任务</button>
+            </div>
+          </div>
+          <div class="job-topic">${esc(j.topic)}</div>
+          ${renderJobProgress(j)}
+          ${j.kind === 'generate' ? `<small>${model} · ${esc(Array.from(imageStrategy.options).find(o=>o.value===(j.image_mode||'auto'))?.textContent)} · ${esc(({system:'系统配音',edge:'Edge-TTS',minimax:'MiniMax'})[j.tts])} ${esc(j.voice)}</small>` : ''}
+          ${j.kind === 'svg-motion' ? `<small>SVG 动效 · ${j.settings.planner === 'basic' ? driverLabel(j.settings.driver, 'basic') : (j.settings.planner === 'local' ? '本地 Qwen3-VL' : 'GPT-6.3') + ' 编排 · ' + driverLabel(j.settings.driver)} · ${esc(j.settings.aspect)} · ${j.settings.duration}s · ${j.settings.stylize && j.status !== 'running' ? (j.settings.illustration_model === 'seedream-4.5' ? 'Seedream 4.5 · ' : '插画预处理 · ') : ''}${esc(j.image_mode)}</small>` : ''}
+          ${j.kind === 'creative' ? `<small>${esc(j.image_mode)} · ${esc(j.settings.provider)} / ${esc(j.actual_model || j.settings.model)} · 12 秒</small>` : ''}
+          ${j.kind === 'creative' && j.mp4_url ? `<a class="badge accent" href="${esc(j.mp4_url)}" download="${esc(j.id)}.mp4">下载 MP4</a>` : ''}
+          ${j.stride_status ? `<small>${esc(j.stride_status)}</small>` : ""}
+          ${j.effective_image_mode === 'diagram' ? '<small>示意图分层 · 已按原图布局重绘 SVG</small>' : ''}
+          ${vectorProof(j)}
+          ${j.mp4_url ? `<video controls preload="metadata" src="${esc(j.mp4_url)}" style="margin-top:10px;"></video>` : ''}
+          ${j.status === "ok" ? deleteButton(j.mp4_url) : ""}
+          ${jobError(j)}
+      `;
+    }
+
+    for (const tab of tabs) {
+      tab.addEventListener('click', event => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        if (location.pathname !== tab.pathname || location.hash !== tab.hash)
+          history.pushState(null, '', tab.pathname + location.search + tab.hash);
+        syncTabFromURL();
+      });
+    }
+    window.addEventListener('popstate', syncTabFromURL);
+    window.addEventListener('hashchange', syncTabFromURL);
+    function refreshActiveView() {
+      if (document.hidden) return;
+      if (document.querySelector('#view-create.active')) return refreshJobs();
+      if (document.querySelector('#view-library.active')) return refreshRuns();
+    }
+    syncTabFromURL();
+    document.addEventListener('visibilitychange', refreshActiveView);
+    setInterval(() => {
+      if (!document.querySelector('#view-library.active') && !queueLoading) refreshActiveView();
+    }, 5000);
+    setInterval(() => {
+      if (document.querySelector('#view-library.active')) refreshActiveView();
+    }, 15000);
+  </script>
+</body>
+</html>

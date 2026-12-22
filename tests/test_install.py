@@ -6,8 +6,8 @@ from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
-from unlimited_motion import backend, install, runtime
-from unlimited_motion.__main__ import main
+from motion.cli import backend, install, runtime
+from motion.cli.__main__ import main
 
 SAMPLE = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="10"/></svg>'
 

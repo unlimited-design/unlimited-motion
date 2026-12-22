@@ -2,15 +2,29 @@
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 export PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}"
+module=motion.cli
+if [ "${1:-}" = studio ]; then
+  shift
+  cd "$root"
+  module=studio.web
+elif [ ! -f "$root/motion/cli/__main__.py" ]; then
+  echo "Usage: ./scripts/motion studio [--host localhost] [--port 8765]"
+  case "${1:-}" in
+    -h|--help|'') exit 0 ;;
+    *) echo "Install the full unlimited-motion repository to use the CLI." >&2; exit 2 ;;
+  esac
+elif [ "${1:-}" = --help ] || [ "${1:-}" = -h ]; then
+  echo "Launch the workbench with: motion studio [--port 8765]"
+fi
 py=${MOTION_PYTHON:-python3}
 if [ -z "${MOTION_PYTHON:-}" ] && [ -x "$root/.venv/bin/python" ]; then
   py="$root/.venv/bin/python"
 fi
 if "$py" -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then
-  exec "$py" -m unlimited_motion "$@"
+  exec "$py" -m "$module" "$@"
 fi
 if [ -z "${MOTION_PYTHON:-}" ] && command -v uv >/dev/null; then
-  exec uv run --no-project --python 3.12 python -m unlimited_motion "$@"
+  exec uv run --no-project --python 3.12 python -m "$module" "$@"
 fi
 echo "The skill host needs Python 3.10+ or uv to launch unlimited-motion." >&2
 exit 1

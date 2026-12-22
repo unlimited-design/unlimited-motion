@@ -9,14 +9,14 @@ from unittest.mock import patch
 import numpy as np
 from PIL import Image, ImageDraw
 
-from unlimited_motion import backend
-from unlimited_motion.actor import Actor, prepare_reference
-from unlimited_motion.autobind import fit
-from unlimited_motion.io import ROOT, read_json, write_json, svg_tree
-from unlimited_motion.rig import check_rig, mapped, poses, preset
-from unlimited_motion.render import Stage
-from unlimited_motion.score import Score
-from unlimited_motion.workflow import prepare, check, finish, locked
+from motion.cli import backend
+from motion.cli.actor import Actor, prepare_reference
+from motion.cli.autobind import fit
+from motion.io import ROOT, read_json, write_json, svg_tree
+from motion.cli.rig import check_rig, mapped, poses, preset
+from motion.cli.render import Stage
+from motion.cli.score import Score
+from motion.cli.workflow import prepare, check, finish, locked
 
 TEMPLATE=ROOT/"examples/last-light/take.json"
 # No semantic groups. An offset viewBox and open space between the feet matter here.
@@ -161,7 +161,7 @@ class WorkflowTests(unittest.TestCase):
             rig["amplitude"]=1.2
             write_json(job/"rig.json",rig)
             return {}
-        with patch("unlimited_motion.workflow.encode",side_effect=changed):
+        with patch("motion.cli.workflow.encode",side_effect=changed):
             with self.assertRaisesRegex(ValueError,"changed during export"):
                 finish(job,auto=True)
         self.assertEqual((job/"film.mp4").read_bytes(),original)

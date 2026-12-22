@@ -24,5 +24,36 @@ jobs:
           test -s "$RUNNER_TEMP/movie/film.mp4"
           test ! -d "$UNLIMITED_MOTION_HOME/metal"
       - run: sudo apt-get update && sudo apt-get install -y librsvg2-bin ffmpeg
-      - run: python -m pip install -r requirements.txt
-      - run: python -m unittest discover -s tests -v
+      - run: python -m pip install -r requirements-cli.txt
+      - name: Run Skill and CLI tests with minimal dependencies
+        run: |
+          for group in contact install metal motion staging; do
+            python -m unittest discover -s tests -p "test_${group}.py" -v
+          done
+  studio:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg librsvg2-bin
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pytest -q tests
+      - run: node --test tests/js/*.test.mjs
+      - run: node scripts/check_studio_queue.mjs
+      - name: Check the packaged workbench
+        run: |
+          python scripts/package_studio.py "$RUNNER_TEMP/studio.tar.gz"
+          mkdir "$RUNNER_TEMP/studio"
+          tar -xzf "$RUNNER_TEMP/studio.tar.gz" -C "$RUNNER_TEMP/studio"
+          "$RUNNER_TEMP/studio/scripts/motion" studio &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl -fsS --retry 12 --retry-connrefused --retry-delay 1 http://127.0.0.1:8765/healthz
+          node scripts/check_local_studio.mjs
+          node scripts/check_cloud_config.mjs http://127.0.0.1:8765 --empty
+          node scripts/check_svg_choices.mjs

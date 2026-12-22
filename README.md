@@ -1,5 +1,9 @@
 # unlimited-motion
 
+[Agent Skill](SKILL.md) · [Studio 工作台与启动步骤](STUDIO.md) · [模型配置](docs/models.md) · [验证与打包](docs/validation.md)
+
+已有 SVG 可以直接通过下方的命令行生成动画。使用工作台时，先按 [Studio 指南](STUDIO.md#本机启动) 安装完整依赖，再运行 `./scripts/motion studio`。工作台的 SVG 基础模式与 CLI 共用轮廓绑定和动作求解。常规生成和图片创意动画需单独配置云端服务。
+
 unlimited-motion 是一个用对话导演二维动画的 Agent Skill。给它一张角色图，告诉它这场戏怎么演，就能把角色的表演和镜头运动编排成一段短片。每条镜头都有可编辑的工程。看完第一版，你可以让角色多犹豫半拍，也可以把镜头停在某个眼神上，再看一遍。
 
 [![Last Light 动画预览，背灯的狐狸沿山路奔向星盘](docs/media/cover.webp)](docs/media/last-light.mp4)
@@ -91,9 +95,12 @@ Mac 上也可显式指定原来的 `--backend mlx` 使用社区 4-bit 适配器�
 | [格式说明](docs/format.md) | 角色坐标、绑定模式、场景图层、动作曲线和自定义表演 |
 | [examples](examples) | 人像三轮改片、狐狸信使和山口行礼的镜头谱、骨骼和成片 |
 | [assets](assets) | 三类演员的分层母版、可替换的场景、离线绑定编辑器 |
-| [unlimited_motion](unlimited_motion) | 模型适配、轮廓绑定、骨骼、镜头采样、渲染和任务状态 |
+| [motion/cli](motion/cli) | 模型适配、轮廓绑定、骨骼、镜头采样、渲染和任务状态 |
+| [studio](studio) | 本机工作台、队列、SVG 动效、云端编导和自动骨骼 |
 | [tests](tests) | 接触点、镜头连续性、无标签 SVG、预检失效、模型适配契约和 MP4 冒烟测试 |
 
-运行 `python3 -m unittest discover -s tests -v`。GitHub Actions 在 Linux 上运行无需下载权重的测试。更换模型后，还需在目标设备上用真实参考图跑一次 `make --image`，查看轮廓、遮罩和关节在大幅动作时是否对齐。Mac 真机验收使用上文的 `Run-Metal.command`，它会强制重新推理并核对生成记录。
+完整测试环境请安装 `requirements-dev.txt`，并按[验证说明](docs/validation.md)运行测试。仅使用 CLI 时，安装器自动准备 `requirements-cli.txt` 所列基础依赖。GitHub Actions 在 Linux 上运行无需下载权重的测试。更换模型后，还需在目标设备上用真实参考图跑一次 `make --image`，查看轮廓、遮罩和关节在大幅动作时是否对齐。Mac 真机验收使用上文的 `Run-Metal.command`，它会强制重新推理并核对生成记录。
 
 代码、原创示例和素材使用 [MIT 许可证](LICENSE)。上游模型和推理环境按各自仓库的许可单独下载。
+
+第三方运行环境、模型和素材来源见[第三方说明](THIRD_PARTY_NOTICES.md)。不要分享 .env、模型缓存、个人素材和任务目录。

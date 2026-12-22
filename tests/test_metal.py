@@ -6,9 +6,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from unlimited_motion import backend, metal
-from unlimited_motion.io import ROOT, read_json, write_json
-from unlimited_motion.workflow import prepare, finish
+from motion.cli import backend, metal
+from motion.io import ROOT, read_json, write_json
+from motion.cli.workflow import prepare, finish
 
 
 class Response(io.BytesIO):

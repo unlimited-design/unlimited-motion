@@ -2,7 +2,13 @@
 .models/
 .cache/
 build/
+dist/
 runs/
+/project/
 __pycache__/
 *.pyc
+.pytest_cache/
 .DS_Store
+.env
+.env.*
+!.env.example

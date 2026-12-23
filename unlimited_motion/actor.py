@@ -65,13 +65,21 @@ def bound_image(data, height, matte):
 
 
 class Actor:
-    def __init__(self, data, rig, height, matte=None):
+    def __init__(self, data, rig, height, matte=None, proof=False):
         check_rig(rig)
         self.rig=rig
         root,self.size,mask=bound_image(data,height,matte)
         self.groups=[]
         nodes=[e for e in root if local(e.tag) not in STATIC]
-        if nodes and all(e.get("data-bone") for e in nodes):
+        if rig.get("framing") == "upper-body" and rig.get("portrait_layers") is True and not matte:
+            from .portrait import Portrait
+            self.mode="portrait-mesh"
+            self.portrait=Portrait(root,self.size,rig,proof)
+        elif rig.get("hair_layers") and not matte:
+            self.mode="layered-hair"
+            self._hair_layers(root,rig["hair_layers"])
+            self._grid()
+        elif nodes and all(e.get("data-bone") for e in nodes):
             for i,el in enumerate(nodes):
                 bone=el.get("data-bone")
                 if bone not in rig["bones"]:
@@ -94,6 +102,20 @@ class Actor:
                 self.flat.putalpha(ImageChops.multiply(self.flat.getchannel("A"),mask.resize(self.size,Image.Resampling.LANCZOS)))
             self._grid()
 
+    def _hair_layers(self, root, parts):
+        # Keep nested transforms and paint definitions in each pass. Animate the
+        # head as one piece, independent of shoulder and trailing hair weights.
+        from motion.svg_portrait import layer_groups
+        def isolate(name):
+            tree = copy.deepcopy(root)
+            for group, _ in layer_groups(tree):
+                key = group.get("id").strip()
+                role = "back" if key in parts["back"] else "face" if key in parts["face"] else "body"
+                if role != name:
+                    group.set("display", "none")
+            return raster(ET.tostring(tree), *self.size)
+        self.flat, self.hair, self.face = map(isolate, ("body", "back", "face"))
+
     def _grid(self):
         w,h=self.size
         self.pad=math.ceil(h*.35)
@@ -103,8 +125,9 @@ class Actor:
         xx,yy=np.meshgrid(self.xs,self.ys)
         self.points=np.stack([xx,yy],axis=-1).reshape(-1,2)
 
-    def draw(self, canvas, pos, scale, travel, t, gesture, show_pins=False, offsets=None, wrist=None, clearances=()):
-        mats,pins=poses(self.rig,self.size,travel,t,gesture,offsets,wrist)
+    def draw(self, canvas, pos, scale, travel, t, gesture, show_pins=False, offsets=None, wrist=None, clearances=(),
+             planted=False, compression=0):
+        mats,pins=poses(self.rig,self.size,travel,t,gesture,offsets,wrist,planted=planted,compression=compression)
         for names, radii, gap, start, stop in clearances:
             if start <= t <= stop:
                 pair = []
@@ -114,7 +137,9 @@ class Actor:
                 require_gap([pair[0]], [pair[1]], gap*self.size[1],
                             label=" / ".join(names), time=t)
 
-        if self.mode=="cutout-fk":
+        if self.mode=="portrait-mesh":
+            self.portrait.draw(canvas,pos,scale,mats)
+        elif self.mode=="cutout-fk":
             for bone, tile, (l,u,r,b) in self.groups:
                 m=mats[bone]
                 corners=np.array([[l,u],[r,u],[l,b],[r,b]])@m[:2,:2].T+m[:2,2]
@@ -127,7 +152,13 @@ class Actor:
                     tuple(np.column_stack([a,tr]).flatten()),Image.Resampling.BICUBIC)
                 canvas.alpha_composite(patch,tuple(lo))
         else:
-            patch=self._warp(mats,pins)
+            if self.mode == "layered-hair":
+                patch=self._trailing_hair(mats,pins)
+                body={k:p for k,p in pins.items() if not k.startswith("hair_") and k!="head"}
+                patch.alpha_composite(self._warp(mats,body))
+                patch.alpha_composite(self._project(self.face,self._inverse(mats["head"])))
+            else:
+                patch=self._warp(mats,pins)
             dest=tuple(np.rint(pos-self.pad*scale).astype(int))
             canvas.alpha_composite(patch.resize(tuple(max(1,round(v*scale)) for v in patch.size),Image.Resampling.LANCZOS),dest)
         if show_pins:
@@ -137,6 +168,20 @@ class Actor:
                 q=mapped(mats[k],b)*scale+pos
                 pen.line([tuple(p),tuple(q)],fill="#63e9d2",width=2)
                 pen.ellipse((p[0]-3,p[1]-3,p[0]+3,p[1]+3),fill="#fbe9ab",outline="#15383d")
+
+    def _inverse(self, matrix):
+        inv=np.linalg.inv(matrix)
+        return self.points@inv[:2,:2].T+inv[:2,2]
+
+    def _trailing_hair(self,mats,pins):
+        # The crown stays attached to the head. Blend left and right locks
+        # continuously in head space to avoid a vertical split on the centreline.
+        rest=self._inverse(mats["head"])
+        cx, y=pins["hair_back"][0]
+        u=np.clip(.5+(rest[:,0:1]-cx)/(.32*self.size[0]),0,1)
+        v=np.clip((rest[:,1:2]-y)/max(1,pins["hair_left"][1][1]-y),0,1)
+        ends=(1-u)*self._inverse(mats["hair_left"])+u*self._inverse(mats["hair_right"])
+        return self._project(self.hair,rest+(ends-rest)*v*(2-v))
 
     def _warp(self,mats,pins):
         # Evaluate inverse rigid transforms on a coarse destination lattice. Nearby posed
@@ -153,7 +198,10 @@ class Actor:
             inv=np.linalg.inv(m)
             sums+=weight[:,None]*(self.points@inv[:2,:2].T+inv[:2,2])
             total+=weight
-        grid=(sums/total[:,None]).reshape(len(self.ys),len(self.xs),2)
+        return self._project(self.flat,sums/total[:,None])
+
+    def _project(self,image,points):
+        grid=points.reshape(len(self.ys),len(self.xs),2)
         mesh=[]
         for j,(top,bottom) in enumerate(zip(self.ys,self.ys[1:])):
             for i,(left,right) in enumerate(zip(self.xs,self.xs[1:])):
@@ -161,4 +209,4 @@ class Actor:
                 quad=tuple(grid[[j,j+1,j+1,j],[i,i,i+1,i+1]].flatten())
                 mesh.append((box,quad))
         w,h=self.size
-        return self.flat.transform((w+2*self.pad,h+2*self.pad),Image.Transform.MESH,mesh,Image.Resampling.BICUBIC)
+        return image.transform((w+2*self.pad,h+2*self.pad),Image.Transform.MESH,mesh,Image.Resampling.BICUBIC)

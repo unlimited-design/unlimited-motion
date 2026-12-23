@@ -36,7 +36,7 @@ def main(argv=None):
     make.add_argument("--fresh", action="store_true", help="regenerate SVG from the image even if a trace is cached")
     review=subs.add_parser("check",help="rebuild action-check.mp4 and binding.html")
     review.add_argument("--job",type=Path,required=True)
-    final=subs.add_parser("finish",help="export film.mp4 from the current job")
+    final=subs.add_parser("finish",help="export film.mp4 or transparent film.webm from the current job")
     final.add_argument("--job",type=Path,required=True)
     mode=final.add_mutually_exclusive_group(required=True)
     mode.add_argument("--approve",action="store_true",help="use the inputs last previewed")

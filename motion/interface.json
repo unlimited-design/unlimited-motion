@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "commands": [
+    "make",
+    "check",
+    "finish"
+  ],
+  "formats": [
+    "rig.json",
+    "take.json",
+    "state.json"
+  ],
+  "runtime": "runtime/js"
+}

@@ -10,7 +10,7 @@ import wave
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 from .actor import Actor
 from .io import read_json, raster, svg_tree, viewbox
@@ -60,13 +60,32 @@ class Stage:
         # Surface resolution follows the largest projected size used by this render.
         max_zoom=max(self.score.curves["zoom"][0])
         height=math.ceil(max(200 if check else self.actor_height*max_zoom,1)*self.r*1.35)
-        self.actor=Actor((directory/"actor.svg").read_bytes(),read_json(directory/"rig.json"),height,matte if matte.exists() else None)
+        self.actor=Actor((directory/"actor.svg").read_bytes(),read_json(directory/"rig.json"),height,matte if matte.exists() else None, proof=check)
+        self.background=self.spec.get("background","skill")
+        self.alpha=self.background=="transparent" and not check
+        self.planted=self.actor.mode=="layered-hair" and len(set(self.score.curves["x"][0]))==1
+        self.springs=None
+        if self.actor.rig.get("springs"):
+            from motion.physics import simulate_springs
+            from .rig import poses
+            def base_pose(t,q,travel):
+                return poses(self.actor.rig,self.actor.size,travel,t,q["gesture"],**self.pose_options(t,q))[0]
+            self.springs=simulate_springs(self.actor.rig,self.score,self.actor.size,self.actor_height,pose_at=base_pose)
         missing=set(self.score.channels)-set(self.actor.rig["bones"])
         for bones, _, _, _, _ in self.score.clearances:
             missing.update(set(bones)-set(self.actor.rig["bones"]))
         if missing:
             raise ValueError(f"Unknown bone tracks: {sorted(missing)}")
-        if not check:
+        self.backdrop=None
+        if not check and self.background in ("studio","dark"):
+            from motion.look import build_studio_plate_svg
+            palette=None if self.background=="studio" else dict(bg_top="#101827",bg_bottom="#243650",
+                floor_tone="#233449", floor_deep="#121e30",key_glow="#4a6384",rim_accent="#708eb8")
+            src=build_studio_plate_svg(palette,self.actor.rig.get("framing")).encode()
+            scene=raster(src,round(1800*self.r),self.size[1])
+            left=round(self.viewport_x*self.r)
+            self.backdrop=scene.crop((left,0,left+self.size[0],self.size[1]))
+        elif not check and not self.alpha:
             for layer in self.spec["layers"]:
                 src=asset_path(layer["asset"],directory).read_bytes()
                 vb=viewbox(svg_tree(src))
@@ -80,7 +99,15 @@ class Stage:
                         tile=tile.convert("RGB")
                     self.layers.append((layer,tile,scale,np.array(box[:2]),opaque))
         rng=random.Random(self.spec["seed"])
-        self.motes=[(rng.uniform(-50,1800),rng.uniform(185,424),rng.uniform(.6,1.7),rng.uniform(0,6.28)) for _ in range(65)] if self.spec.get("motes",True) else []
+        self.motes=[(rng.uniform(-50,1800),rng.uniform(185,424),rng.uniform(.6,1.7),rng.uniform(0,6.28)) for _ in range(65)] if self.background=="skill" and self.spec.get("motes",True) else []
+
+    def pose_options(self,t,q):
+        offsets=self.score.angles(t)
+        if self.springs:
+            for name,value in self.springs.at(t).items():
+                offsets[name]=offsets.get(name,0)+value
+        return dict(offsets=offsets,wrist=self.score.wrist_at(t),planted=self.planted,
+                    compression=max(0,-q["lift"])/self.actor_height)
 
     def plate(self,canvas,item,camera,zoom):
         layer,im,s,origin,opaque=item
@@ -107,7 +134,8 @@ class Stage:
         if self.check:
             return self.proof(t,q,travel)
         z=q["zoom"]
-        canvas=Image.new("RGBA",self.size,"#80a2a5")
+        canvas=(self.backdrop.copy() if self.backdrop is not None else
+                Image.new("RGBA",self.size,0 if self.alpha else "#80a2a5"))
         for item in self.layers:
             if not item[0].get("front"):
                 self.plate(canvas,item,q["camera"],z)
@@ -117,23 +145,32 @@ class Stage:
         g=screen(q["x"],spec["ground"])
         shadow=max(.25,1-q["lift"]/125)
         wide=self.actor_height*.48*shadow*z*self.r
-        if spec.get("ground_shadow",True):
-            pen.ellipse((g[0]-wide,g[1]-4*self.r,g[0]+wide,g[1]+4*self.r),fill="#a58d70")
+        if not self.alpha and spec.get("ground_shadow",True):
+            if self.actor.mode=="layered-hair" or self.backdrop is not None:
+                width=max(3,round(wide*.62))
+                height=max(2,round(self.r*6))
+                patch=Image.new("RGBA",(width*2+height*4,height*6))
+                ImageDraw.Draw(patch).ellipse((2*height,2*height,2*(width+height),4*height),
+                                              fill=(38,27,22,round(66*shadow)))
+                canvas.alpha_composite(patch.filter(ImageFilter.GaussianBlur(height*.55)),
+                                       (round(g[0])-width-2*height,round(g[1])-3*height))
+            else:
+                pen.ellipse((g[0]-wide,g[1]-4*self.r,g[0]+wide,g[1]+4*self.r),fill="#a58d70")
         for x,y,r,p in self.motes:
             px,py=screen(x+9*math.sin(.8*t+p),y+5*math.cos(t*.7+p))
             if 0<px<self.size[0]:
                 rr=r*self.r*(.75+.25*math.sin(1.7*t+p))
                 pen.ellipse((px-rr,py-rr,px+rr,py+rr),fill="#ffe3a3")
         beacon=spec.get("beacon")
-        if beacon:
+        if beacon and self.background=="skill":
             self.signal(canvas,screen(beacon["x"],beacon["y"]),smooth((t-beacon["time"])/beacon["rise"]),t,z)
         scale=self.actor_height*z*self.r/self.actor.size[1]
         pos=g-np.array([self.actor.size[0]*.5,self.actor.size[1]*spec["foot_anchor"]])*scale-[0,q["lift"]*self.r*z]
-        self.actor.draw(canvas,pos,scale,travel,t,q["gesture"],offsets=self.score.angles(t),wrist=self.score.wrist_at(t),clearances=self.score.clearances)
+        self.actor.draw(canvas,pos,scale,travel,t,q["gesture"],clearances=self.score.clearances,**self.pose_options(t,q))
         for item in self.layers:
             if item[0].get("front"):
                 self.plate(canvas,item,q["camera"],z)
-        return canvas.convert("RGB")
+        return canvas if self.alpha else canvas.convert("RGB")
 
     def signal(self,canvas,center,amount,t,z):
         if amount<=0:
@@ -176,14 +213,15 @@ class Stage:
         label(34,26,"ACTION CHECK",21,"#f9e5bd")
         label(718,30,self.actor.mode.upper(),15,"#89c6ae")
         for x,pins in ((249,False),(702,True)):
-            h=min(213,360*self.actor.size[1]/self.actor.size[0])
+            peak=max(self.score.curves["lift"][0])/self.actor_height
+            h=min(213,360*self.actor.size[1]/self.actor.size[0],266/max(1,self.spec["foot_anchor"]+peak))
             scale=h*r/self.actor.size[1]
             ground=365
             y=ground-self.spec["foot_anchor"]*h-q["lift"]*h/self.actor_height
             pen.line([xy(x-174,ground),xy(x+174,ground)],fill="#8b9e8c")
             pos=np.array([x*r-self.actor.size[0]*scale*.5,y*r])
             wrist = self.score.wrist_at(t)
-            self.actor.draw(canvas,pos,scale,travel,t,q["gesture"],show_pins=pins,offsets=self.score.angles(t),wrist=wrist,clearances=self.score.clearances)
+            self.actor.draw(canvas,pos,scale,travel,t,q["gesture"],show_pins=pins,clearances=self.score.clearances,**self.pose_options(t,q))
             if pins and wrist is not None:
                 gx, gy = pos + np.array(wrist[0]) * self.actor.size * scale
                 pen.ellipse((gx-5*r, gy-5*r, gx+5*r, gy+5*r),outline="#ffd482",width=max(1,round(2*r)))
@@ -209,7 +247,11 @@ def staging_sheet(stage, path):
         timecode = index / fps
         shot = stage.frame(timecode).resize((thumb_w, thumb_h), Image.Resampling.LANCZOS)
         x, y = (cell % columns)*thumb_w, (cell // columns)*(thumb_h+22)
-        canvas.paste(shot, (x,y))
+        if shot.mode=="RGBA":
+            pen.rectangle((x,y,x+thumb_w-1,y+thumb_h-1),fill="#a8b3c1")
+            canvas.paste(shot,(x,y),shot)
+        else:
+            canvas.paste(shot, (x,y))
         pen.text((x+6,y+thumb_h+3), f"{timecode:.2f} s", fill="#f3ead3")
     canvas.save(path, quality=90)
 
@@ -240,12 +282,16 @@ def encode(stage,target,fps,audio=False):
     w,h=stage.size
     with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
         tmp=Path(tmp)
-        cmd=[ffmpeg_executable(),"-hide_banner","-loglevel","error","-y","-f","rawvideo","-pix_fmt","rgb24","-s",f"{w}x{h}","-r",str(fps),"-i","pipe:0"]
+        cmd=[ffmpeg_executable(),"-hide_banner","-loglevel","error","-y","-f","rawvideo","-pix_fmt","rgba" if stage.alpha else "rgb24","-s",f"{w}x{h}","-r",str(fps),"-i","pipe:0"]
         if audio:
             synth(tmp/"audio.wav",frames/fps,stage.spec.get("beacon"))
             cmd+=["-i",str(tmp/"audio.wav"),"-c:a","aac","-b:a","96k"]
-        out=tmp/"movie.mp4"
-        cmd+=["-c:v","libx264","-preset","veryfast","-crf","19","-pix_fmt","yuv420p","-movflags","+faststart",str(out)]
+        out=tmp/target.name
+        if stage.alpha:
+            cmd+=["-c:v","libvpx-vp9","-auto-alt-ref","0","-crf","19","-b:v","0",
+                  "-row-mt","1","-cpu-used","4","-pix_fmt","yuva420p",str(out)]
+        else:
+            cmd+=["-c:v","libx264","-preset","veryfast","-crf","19","-pix_fmt","yuv420p","-movflags","+faststart",str(out)]
         proc=subprocess.Popen(cmd,stdin=subprocess.PIPE)
         try:
             with proc.stdin:

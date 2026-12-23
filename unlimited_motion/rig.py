@@ -75,7 +75,17 @@ def heading(v):
     return math.atan2(v[1],v[0])
 
 
-def poses(rig, size, travel, t, gesture, offsets=None, wrist=None):
+def _project_limb(start, end, base, tip):
+    """Map a rest segment to its frontal projection without scaling its width."""
+    axis=end-start
+    delta=(tip-base)-axis
+    matrix=np.eye(3)
+    matrix[:2,:2]+=np.outer(delta,axis)/np.dot(axis,axis)
+    matrix[:2,2]=base-matrix[:2,:2]@start
+    return matrix
+
+
+def poses(rig, size, travel, t, gesture, offsets=None, wrist=None, *, planted=False, compression=0):
     """travel is signed world displacement divided by the rendered actor height."""
     dim = np.array(size)
     pins = {k:(np.array(b["start"])*dim,np.array(b["end"])*dim) for k,b in rig["bones"].items()}
@@ -92,6 +102,14 @@ def poses(rig, size, travel, t, gesture, offsets=None, wrist=None):
               "charm":7*math.sin(math.tau*phase-.8)+3*breath, "arm":-19*wave-50*gesture,
               "arm_far":17*wave+10*gesture, "forearm":-6*wave-21*gesture, "hand":3*breath, "hinge":-38*gesture+5*breath}
     offsets=offsets or {}
+    if rig.get("hair_layers"):
+        # A frontal mesh has two distinct sleeves. Do not stack the side-view
+        # character's built-in one-arm wave on top of authored bilateral tracks.
+        for joint in ("head","arm","arm_far","forearm","hand"):
+            if joint in offsets or (joint in ("forearm","hand") and "arm" in offsets):
+                angles[joint]=0
+        if planted:
+            angles["body"]=0
     mats = {}
     foot_phases = {"hind":0, "fore":.5, "hind_far":.53, "fore_far":.03}
     for k,b in rig["bones"].items():
@@ -114,6 +132,19 @@ def poses(rig, size, travel, t, gesture, offsets=None, wrist=None):
             mats["forearm"] = mats[k] @ turn(end, beta)
         elif k in foot_phases:
             foot=pins[k+"_shin"][1]
+            if planted:
+                # In a frontal squat the knees move mostly toward camera. Project
+                # the shortened segments with a small outward bend and fixed soles.
+                base=mapped(parent,start)
+                drop=min(compression*size[1],.3*np.linalg.norm(foot-start))
+                goal=foot-[0,drop]
+                side=-1 if k=="hind" else 1
+                knee=end+.5*(base-start)+[side*1.45*drop,-.5*drop]
+                thigh=turn(base,math.radians(offsets.get(k,0)))
+                shin=turn(knee,math.radians(offsets.get(k+"_shin",0)))
+                mats[k]=thigh @ _project_limb(start,end,base,knee)
+                mats[k+"_shin"]=thigh @ shin @ _project_limb(end,foot,knee,goal)
+                continue
             u=(phase+foot_phases[k])%1
             stride=rig["stride"]*size[1]
             # Heel spends half a cycle in stance. Swing matches stance velocity at both ends.

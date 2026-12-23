@@ -1,10 +1,14 @@
 name: Render and test
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   smoke:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -25,4 +29,15 @@ jobs:
           test ! -d "$UNLIMITED_MOTION_HOME/metal"
       - run: sudo apt-get update && sudo apt-get install -y librsvg2-bin ffmpeg
       - run: python -m pip install -r requirements.txt
-      - run: python -m unittest discover -s tests -v
+      - name: Test the original Skill and CLI without optional libraries
+        run: |
+          for group in contact install metal motion staging; do
+            python -m unittest discover -s tests -p "test_${group}.py" -v
+          done
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pip check
+      - run: python -m pytest -q tests
+      - run: node --test tests/js/*.test.mjs

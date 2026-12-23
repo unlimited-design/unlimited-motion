@@ -1,0 +1,8 @@
+-r requirements.txt
+scipy>=1.13,<2
+opencv-python>=4.10,<6
+resvg-py>=0.5,<1
+imageio-ffmpeg>=0.6,<1
+rtmlib>=0.0.13,<1
+onnxruntime>=1.16,<2
+fonttools>=4.53,<5

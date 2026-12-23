@@ -62,6 +62,8 @@ def prepare(job,kind,image=None,svg=None,take=None,rig=None,engine=None,fresh=Fa
         svg_tree(data)
         report=fit(data,rig_data,tmp/"matte.png" if image else None,manual=bool(rig))
         check_rig(rig_data)
+        if rig_data.get("hair_layers"):
+            report.update(method="semantic-hair",binding="layered-hair")
         if report["method"]=="silhouette-fit" and take==ROOT/"examples/last-light/take.json":
             # The fitted drawing may be cropped much tighter than the demonstration sheets.
             feet=[v["end"][1] for k,v in rig_data["bones"].items() if k.endswith("_shin")]
@@ -117,15 +119,16 @@ def finish(job,approve=False,auto=False):
         start=time.perf_counter()
         stage=Stage(job)
         with tempfile.TemporaryDirectory(dir=job) as scratch:
-            movie=Path(scratch)/"film.mp4"
+            name="film.webm" if stage.alpha else "film.mp4"
+            movie=Path(scratch)/name
             result=encode(stage,movie,stage.spec["fps"],stage.spec.get("audio")=="score")
             sheet=Path(scratch)/"staging-review.jpg"
             staging_sheet(stage,sheet)
             if fingerprint(job)!=snapshot:
                 raise ValueError("Job changed during export. Rerender before using the film.")
-            movie.replace(job/"film.mp4")
+            movie.replace(job/name)
             sheet.replace(job/"staging-review.jpg")
         result["stage_and_encode_seconds"]=round(time.perf_counter()-start,3)
         state.update(stage="complete",film_inputs=snapshot,mode="auto" if auto else "approved",film=result)
         write_json(job/"state.json",state)
-    return job/"film.mp4"
+    return job/name

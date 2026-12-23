@@ -6,6 +6,10 @@ unlimited-motion 是一个用对话导演二维动画的 Agent Skill。给它一
 
 *Last Light* · 狐狸背着灯，沿渡槽前的小路奔向山口。它越过路坎，脚步渐缓，远处的黄铜星盘这才亮起来。全片 12 秒，狐狸始终来自同一张分层画稿。[看有声成片](docs/media/last-light.mp4) · [看角色原画](assets/cast/courier.svg) · [看动作与镜头编排](examples/last-light/take.json)
 
+## 引擎扩展
+
+原有 Skill、命令和示例保持可用。需要半身角色、竖屏、动作预设、分层 SVG、JS 动作模块和本地 MLX Q8 时，参见[接口 v1 与验证](docs/engine.md)和[第三方声明](THIRD_PARTY_NOTICES.md)。
+
 ## Sweet Dreams · 一张人像改三轮
 
 第一版里，男孩只是歪了一下头。第二轮设定有人从右边叫他，他先转头，肩膀晚半拍跟上。第三轮把反应收小，让镜头停下来。下面三版同步播放，可以直接看出同一张画的三种演法。

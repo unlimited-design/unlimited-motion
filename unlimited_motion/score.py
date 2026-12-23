@@ -31,8 +31,8 @@ class Score:
             if type(spec[k])!=int or spec[k]<1:
                 raise ValueError(f"Invalid {k}")
         w, h = spec["width"], spec["height"]
-        if w % 2 or h % 2 or (w * 9 != h * 16 and w * 4 != h * 3):
-            raise ValueError("Use an even 16:9 or 3:4 video size")
+        if w % 2 or h % 2 or (w * 9 != h * 16 and w * 4 != h * 3 and w * 16 != h * 9 and w != h):
+            raise ValueError("Use an even 16:9, 3:4, 9:16 or 1:1 video size")
         if not (0<spec["actor_height"]<=500 and 0<=spec["foot_anchor"]<=1 and math.isfinite(spec["ground"])):
             raise ValueError("Invalid actor placement")
         if not spec["layers"] or any(not math.isfinite(l["depth"]) for l in spec["layers"]):
@@ -41,6 +41,10 @@ class Score:
             raise ValueError("Invalid beacon event")
         if spec.get("audio","none") not in ("score","none"):
             raise ValueError("audio must be score or none")
+        if spec.get("background","skill") not in ("skill","mountain","studio","dark","transparent"):
+            raise ValueError("Unknown take background")
+        if spec.get("background")=="transparent" and spec.get("audio","none")!="none":
+            raise ValueError("Transparent WebM requires audio=none")
         self.curves={}
         for k in TRACKS:
             y=[p[k] for p in keys]

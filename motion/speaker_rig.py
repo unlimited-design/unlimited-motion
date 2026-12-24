@@ -81,25 +81,8 @@ def detect_face_rig(image_path: Path) -> dict[str, Any] | None:
         return None
 
 
-def compute_speech_drive(
-    wav_path: Path,
-    words: list[dict[str, Any]],
-    duration: float,
-    *,
-    fps: int = 24,
-) -> list[dict[str, float]]:
-    """Compute per-frame mouth openness & lip width driven by real WAV RMS + word timestamps."""
-    n_frames = max(1, int(round(duration * fps)))
-    try:
-        with wave.open(str(wav_path), "rb") as wf:
-            sr = wf.getframerate()
-            pcm = np.frombuffer(wf.readframes(wf.getnframes()), dtype="<i2").astype(np.float64) / 32767.0
-    except Exception:
-        return [{"o": 0.0, "w": 1.0} for _ in range(n_frames)]
-
-    if len(pcm) == 0:
-        return [{"o": 0.0, "w": 1.0} for _ in range(n_frames)]
-
+def _speech_energy(pcm, sr, words, duration, fps):
+    n_frames = max(1, round(duration * fps))
     # Per-frame RMS energy
     win = max(1, int(round(sr / fps)))
     rms = np.zeros(n_frames, dtype=np.float64)
@@ -127,11 +110,107 @@ def compute_speech_drive(
         f1 = min(n_frames, int(en * fps) + 1)
         active[f0:f1] = 1.0
 
+    return smooth * active
+
+
+def compute_speech_drive(
+    wav_path: Path,
+    words: list[dict[str, Any]],
+    duration: float,
+    *,
+    fps: int = 24,
+) -> list[dict[str, float]]:
+    """Compute per-frame mouth openness & lip width driven by real WAV RMS + word timestamps."""
+    n_frames = max(1, int(round(duration * fps)))
+    try:
+        with wave.open(str(wav_path), "rb") as wf:
+            sr = wf.getframerate()
+            pcm = np.frombuffer(wf.readframes(wf.getnframes()), dtype="<i2").astype(np.float64) / 32767.0
+    except Exception:
+        return [{"o": 0.0, "w": 1.0} for _ in range(n_frames)]
+
+    energy = _speech_energy(pcm, sr, words, duration, fps)
     drive: list[dict[str, float]] = []
     for f in range(n_frames):
         t = f / fps
-        val = float(smooth[f] * active[f])
+        val = float(energy[f])
         # Subtle mouth width modulation across syllables for natural variety
         wide = 0.88 + 0.24 * (0.5 + 0.5 * float(np.sin(t * 14.5 + f * 0.3))) if val > 0.08 else 1.0
         drive.append({"o": round(val if val >= 0.08 else 0.0, 3), "w": round(wide, 3)})
+    return drive
+
+
+def portrait_speech_drive(wav_path: Path, words: list[dict[str, Any]], duration: float,
+                          *, fps: int = 30) -> list[dict[str, float]]:
+    """Sample normalized lip opening, rounding and brow emphasis on the final film clock.
+
+    Low-frequency concentration approximates rounding. This is an acoustic cue,
+    not phoneme recognition. No audio or transcript is needed by the SVG renderer.
+    """
+    if fps <= 0 or duration <= 0 or not words:
+        raise ValueError("配音缺少有效时间轴")
+    with wave.open(str(wav_path), "rb") as wf:
+        if wf.getnchannels() != 1 or wf.getsampwidth() != 2:
+            raise ValueError("配音需要单声道 16 位 PCM")
+        sr = wf.getframerate()
+        # Shot manifests round seconds to four places. Allow that precision loss only.
+        if wf.getnframes() > round((duration + .00005) * sr):
+            raise ValueError("配音超过影片长度")
+        pcm = np.frombuffer(wf.readframes(wf.getnframes()), dtype="<i2").astype(float) / 32768
+    energy = _speech_energy(pcm, sr, words, duration, fps)
+    count = len(energy)
+    if energy.max() < .08:
+        raise ValueError("配音与词时间轴没有有效的语音重叠")
+
+    # Estimate a mouth shape from the voice spectrum, softening bright sibilants.
+    window = np.hanning(max(4, round(sr / fps)))
+    freq = np.fft.rfftfreq(len(window), 1 / sr)
+    rounded = np.zeros(count)
+    for i in np.flatnonzero(energy >= .08):
+        start = round(i * sr / fps)
+        chunk = pcm[start:start + len(window)]
+        if len(chunk) < len(window):
+            continue
+        power = np.abs(np.fft.rfft(chunk * window)) ** 2
+        total = power.sum() + 1e-12
+        rounded[i] = np.clip((power[freq < 900].sum() / total - .45) * 2, 0, 1)
+        energy[i] *= 1 - .7 * power[freq > 3500].sum() / total
+
+    # The jaw follows syllables. Brows follow longer stresses, never each audio peak.
+    opening = np.clip((energy - .075) / .88, 0, 1) ** .72
+    rounded = np.convolve(np.pad(rounded, 1), [.25, .5, .25], mode="valid")
+    radius = max(1, round(.18 * fps))
+    kernel = np.hanning(2 * radius + 1)
+    accent = np.convolve(np.pad(opening, radius), kernel / kernel.sum(), mode="valid")
+    return [dict(open=round(float(o), 3), round=round(float(r * min(1, 3 * o)), 3),
+                 accent=round(float(a), 3)) for o, r, a in zip(opening, rounded, accent)]
+
+
+def portrait_timeline_drive(wav_path: Path, shots: list[dict[str, Any]], duration: float,
+                            *, fps: int) -> list[dict[str, float]]:
+    """Align local word times to the mixed WAV once, without rounding each cut to a frame."""
+    words = []
+    previous = 0.0
+    for shot in shots:
+        start, length = float(shot["start_s"]), float(shot["duration"])
+        if not (previous - .001 <= start < start + length <= duration + .001):
+            raise ValueError("讲解员镜头时间轴与音频不一致")
+        previous = start + length
+        boundaries = shot.get("words")
+        if not boundaries:
+            raise ValueError("讲解员配音缺少逐词时间戳")
+        for word in boundaries:
+            a, b = float(word["start"]), float(word["end"])
+            if not 0 <= a < b or a >= length:
+                raise ValueError("讲解员词时间戳越界")
+            words.append({"start": start+a, "end": start+min(b, length)})
+    with wave.open(str(wav_path), "rb") as source:
+        if abs(source.getnframes()/source.getframerate() - duration) > .000051:
+            raise ValueError("讲解员音频长度与成片不一致")
+    drive = portrait_speech_drive(wav_path, words, duration, fps=fps)
+    for shot in shots:
+        first = int(shot["start_s"] * fps)
+        last = round((shot["start_s"] + shot["duration"]) * fps)
+        if not any(p["open"] for p in drive[first:last]):
+            raise ValueError("讲解员分镜配音与词时间轴没有有效重叠")
     return drive

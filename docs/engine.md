@@ -1,5 +1,7 @@
 # Motion 引擎与接口 v1
 
+多镜头 SVG 讲解员使用 `motion.speaker_rig.portrait_timeline_drive(wav_path, shots, duration, fps=...)`。传入合成后的单声道 16 位 PCM WAV、总秒数、实际帧率和按时间排序的镜头列表。每镜包含全片起点 `start_s`、时长 `duration` 和本镜相对时间 `words[].start/end`。函数按全片时钟采样，返回逐帧的 `open`、`round` 和 `accent`，不加剪纸开场等待。配音和时间轴不匹配会报错。运行 `python -m pytest -q tests/test_portrait_speech.py` 核对停顿、跨镜及帧率。
+
 `unlimited_motion/` 保留原 Skill、CLI、工程状态机和格式校验。扩展包 `motion/` 复用这些基础能力，提供分层和骨骼运动、半身表演、局部形变、图层处理、接触与姿态分析、预设、合成和音效。`runtime/js/` 提供动作求解与检查。调用方负责模型选择、服务授权和任务管理。
 
 `motion/interface.json` 声明接口版本及 `make`、`check`、`finish`。推荐调用方设置 `MOTION_PYTHON`，指向已安装依赖的解释器。使用 `--approve` 前确认本次预览。校验会检查画稿、骨骼、动作和场景输入的指纹。画幅支持 16:9、9:16、3:4 和 1:1，见[格式规范](format.md)。
@@ -18,6 +20,12 @@ node --test tests/js/*.test.mjs
 ```
 
 Apple Silicon 的可选 Q8 转换用 `python -m motion.metal` 安装。安装器核对 `runtime/metal/q8.sha256` 并隔离运行环境。默认位置为本仓 `.models/unlimited-svg-q8`，也可提前设置绝对路径 `UNLIMITED_SVG_Q8_DIR`。姿态分析使用本机 RTMLib 缓存，Linux 隔离运行环境见 `requirements-rig-linux.lock`。分发时请检查[第三方组件](../THIRD_PARTY_NOTICES.md)。
+
+## SVG 人像语音驱动
+
+`motion.speaker_rig.portrait_speech_drive(wav_path, words, duration, fps=30)` 接收单声道 16 位 PCM WAV、分词时间轴和影片总秒数。`words` 中每项的 `start`、`end` 以秒为单位，和 WAV 使用同一零点。若在片头加静音，应同步平移词时间戳。帧数为 `round(duration * fps)`，音频不得超出影片长度。
+
+每帧包含 0 到 1 的 `open`（张口幅度）、`round`（收圆程度）与 `accent`（眉部重音）。调用方直接用这三个数值驱动角色的矢量路径。停顿时嘴唇闭合。收圆程度根据频谱估计，无法精确区分音素。空时间轴、无声或不匹配的输入会报错。引擎在本机计算，配音服务与授权由调用方管理。
 
 ## 原版命令行
 

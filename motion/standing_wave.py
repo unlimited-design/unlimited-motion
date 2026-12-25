@@ -56,5 +56,24 @@ def bind_wave(path: Path, request: dict) -> dict | None:
         return None
     edge += [[round(torso - .10*radius), round(.51*h)],
              [round(torso - .10*radius), round(.555*h)], [int(lower[0]), end]]
+    # Measure the sleeve locally. The cuff is narrower than the elbow and
+    # the hanging hand is not necessarily centered on the forearm axis.
+    def section(y, limit):
+        span = np.flatnonzero(alpha[round(y), :round(limit)])
+        if len(span) < .024*h:
+            return None
+        return float((span[0]+span[-1])/2), float((span[-1]-span[0]+1)/2)
+
+    er = radius
+    elbow = section(ey, edge[0][0])
+    if elbow and .72*radius < elbow[1] < 1.55*radius:
+        ex, er = elbow
+    cuff = rows[(rows[:, 0] > .478*h) & (rows[:, 0] < .506*h)]
+    wrist = {}
+    if len(cuff):
+        wy, _, _, torso_x = min(cuff, key=lambda row: abs(row[0] - .493*h))
+        cut = section(wy, torso_x)
+        if cut and .42*radius < cut[1] < 1.2*radius and end-wy > .055*h:
+            wrist = dict(wx=cut[0], wy=int(wy), wr=cut[1])
     return dict(kind="standing_wave", w=w, h=h, sx=float(sx), sy=sy, ex=float(ex), ey=ey,
-                radius=float(radius), edge=edge, **request)
+                radius=float(radius), er=float(er), edge=edge, **wrist, **request)

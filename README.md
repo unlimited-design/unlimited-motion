@@ -1,12 +1,16 @@
 ![Unlimited Motion · 为角色绑定骨骼，逐帧编排动作。](docs/brand/cover.png)
 
-**Unlimited Motion** 让你用对话导演二维动画，也能从命令行渲染成片。想让角色晚半拍回头？保留同一份画稿和骨架，在动作脚本里调一下时间就好。
+[Unlimited Design](https://github.com/unlimited-design)　/　[Studio](https://github.com/unlimited-design/unlimited-studio) · **Motion** · [Bench](https://github.com/unlimited-design/motion-bench)　　 [![渲染和测试](https://github.com/unlimited-design/unlimited-motion/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/unlimited-design/unlimited-motion/actions/workflows/ci.yml)
 
-[**快速开始 →**](#快速开始) · [Agent Skill](SKILL.md) · [示例](#样片与可编辑工程) · [接口 v1](docs/engine.md)
+**Unlimited Motion** 是二维动画引擎。用 Agent 描述表演，用 CLI 渲染成片，或把引擎接入自己的应用。想让角色晚半拍回头？保留同一份画稿和骨架，在动作脚本里调一下时间就好。
+
+[**快速开始 →**](#快速开始) · [Agent Skill](SKILL.md) · [示例](#样片与可编辑工程) · [SVG 人像语音驱动](#驱动-svg-人像说话) · [接口 v1](docs/engine.md)
 
 [![Last Light 动画预览，背灯的狐狸沿渡槽奔向星盘。点击查看有声成片。](docs/media/cover.webp)](docs/media/last-light.mp4)
 
 **Last Light** · [12 秒成片](docs/media/last-light.mp4) · [画稿](assets/cast/courier.svg) · [骨骼](examples/last-light/rig.json) · [动作](examples/last-light/take.json)
+
+想用图形界面做片？打开 [Unlimited Studio](https://github.com/unlimited-design/unlimited-studio#打开工作台)。如果要比较两版动作，使用 [Motion Bench](https://github.com/unlimited-design/motion-bench#对比两版成片)。
 
 ## 快速开始
 
@@ -31,6 +35,19 @@ cd unlimited-motion
 | 换成自己的 PNG 或 JPEG，准备本地矢量模型 | [图片输入与安装](#图片输入与安装) |
 | 移动关节、修改动作节奏或相机 | [工程格式](docs/format.md) · [人物改片过程](#同一张人像的三轮修改) |
 | 在其他应用中使用动作预设、分层 SVG、竖屏和本地 MLX Q8 | [引擎与验证](docs/engine.md) · [接口声明](motion/interface.json) |
+
+## 驱动 SVG 人像说话
+
+同一段台词里，开口、收圆和停顿各有节奏。Motion 在本机读取单声道 16 位 PCM WAV 和词时间戳，按实际帧率输出张口幅度 `open`、圆唇程度 `round` 和眉部重音 `accent`。这些数值是声学估计，精度有限。
+
+| 场景 | Python 接口 | 时间基准 |
+| --- | --- | --- |
+| 一段台词，例如剪纸人像 | `portrait_speech_drive` | 词时间戳相对整段音频 |
+| 一位讲解员跨多个镜头 | `portrait_timeline_drive` | 每镜的起点相对全片，词时间戳相对本镜 |
+
+[Studio 讲解员](https://github.com/unlimited-design/unlimited-studio#让角色开口讲解)负责造型、配音和画面合成。它用这些参数改变 SVG 五官路径。接入其他应用时，需要为角色准备可驱动的路径，并提供配音与时间戳。
+
+[查看输入和帧率约定](docs/engine.md#svg-人像语音驱动) · [阅读跨镜测试](tests/test_portrait_speech.py) · [查看实现](motion/speaker_rig.py)
 
 ## 同一张人像的三轮修改
 
@@ -131,8 +148,10 @@ Mac 上也可显式指定原来的 `--backend mlx` 使用社区 4-bit 适配器�
 | [examples](examples) | 人像三轮改片、狐狸信使和山口行礼的镜头谱、骨骼和成片 |
 | [assets](assets) | 三类演员的分层母版、可替换的场景、离线绑定编辑器 |
 | [unlimited_motion](unlimited_motion) | 模型适配、轮廓绑定、骨骼、镜头采样、渲染和任务状态 |
+| [motion](motion) | 扩展引擎、分层与骨骼运动、动作预设、语音驱动 |
+| [runtime/js](runtime/js) | 运动求解、约束与轨迹检查 |
 | [tests](tests) | 接触点、镜头连续性、无标签 SVG、预检失效、模型适配契约和 MP4 冒烟测试 |
 
-运行 `python3 -m unittest discover -s tests -v`。GitHub Actions 在 Linux 上运行无需下载权重的测试。更换模型后，还需在目标设备上用真实参考图跑一次 `make --image`，查看轮廓、遮罩和关节在大幅动作时是否对齐。Mac 真机验收使用上文的 `Run-Metal.command`，它会强制重新推理并核对生成记录。
+按[引擎开发环境](docs/engine.md)准备依赖，运行 `python -m pytest -q tests` 和 `node --test tests/js/*.test.mjs`。GitHub Actions 在 Linux 上运行无需下载权重的测试。更换模型后，还需在目标设备上用真实参考图跑一次 `make --image`，查看轮廓、遮罩和关节在大幅动作时是否对齐。Mac 真机验收使用上文的 `Run-Metal.command`，它会强制重新推理并核对生成记录。
 
 代码、原创示例和素材采用 [MIT 许可证](LICENSE)。上游模型和推理环境另有许可，详见[第三方声明](THIRD_PARTY_NOTICES.md)。

@@ -53,15 +53,16 @@ export function tigerPose(asset, t, s, p) {
     const inAir = ease(liftAt, takeoff + 0.16, t) * (1 - ease(hit - (front ? 0.25 : 0.34), hit, t));
     // Each limb has its own recovery phase. The trailing pair pushes back
     // while the leading pair folds, then swings through under the pelvis.
-    const extend = near ? ease(0.16, 0.66, u) : ease(0.31, 0.82, u);
-    const gather = ease(near ? 0.24 : 0.36, near ? 0.79 : 0.91, u);
-    const push = sin(PI * unit(u / 0.48));
+    const extend = near ? ease(0.15, 0.62, u) : ease(0.39, 0.86, u);
+    const gather = near ? ease(0.20, 0.74, u) : ease(0.38, 0.94, u);
+    const push = sin(PI * unit(u / (near ? 0.39 : 0.50)));
+    const unfold = ease(near ? .57 : .75, 1, u);
     const reach = front
-      ? mix(near ? 28 : -24, near ? 138 : 88, extend) - 35 * ease(0.74, 1, u)
-      : mix(-92, 58, gather) - 30 * push + side * 24;
+      ? mix(near ? 16 : -26, near ? 157 : 109, extend) - 53 * unfold
+      : mix(-97, 83, gather) - 47 * push + side * 17;
     const tuck = front
-      ? mix(near ? 79 : 94, near ? 19 : 32, extend) + 15 * push
-      : 21 + 57 * gather + side * 8 + 12 * sin(PI * gather);
+      ? mix(near ? 87 : 68, near ? 61 : 49, extend) + 19 * push - 42 * unfold
+      : 19 + 66 * gather + side * 5 + 21 * sin(PI * gather) - 12 * push;
 
     const dx = mix(gaitX, reach, inAir);
     const height = mix(gaitY, tuck, inAir) + (air * clearance) / s;
@@ -75,7 +76,9 @@ export function tigerPose(asset, t, s, p) {
     // Front elbow bends back, rear stifle forward and hock behind the paw.
     const kx = mix(hx, ankleX, 0.46) + (front ? -1 : 1) * (19 + flex * 16 + (front ? 0 : 17));
     const ky = mix(hy, ankleY, 0.49);
-    const pitch = flex * (front ? 28 : 19) + inAir * (front ? -14 * extend : 43 * (1 - gather));
+    const pitch = flex * (front ? 32 : 19) + inAir * (front
+      ? -20 * extend + 18 * unfold
+      : 49 * (1 - gather) + 8 * push - 17 * unfold);
     return {front, near, hx, hy, kx, ky, ankleX, ankleY, x, y, pitch};
   }
   return {
@@ -116,18 +119,22 @@ function skin(leg) {
   // Draw each bone directly. In Chromium the union of near-tangent clip paths
   // can drop an entire ankle for a single frame. Only markings need a mask.
   const shapes = [hip, shank, ankle].map((d) => `<path d="${d}"/>`).join('');
-  // The haunch is already painted on the trunk. Let its long stripes taper
-  // into the thigh instead of crossing a second moving copy at the hip.
+  // Start the marking roots inside the coat. Only their tapered distal
+  // ends follow the knee, so the entire rump never rotates with the femur.
   const r = front ? 1 : -0.12;
   let marks = !front && near ? '' : `<path d="M${-w + 4} -40 Q${-w - 4} -3 ${k * 0.37 - 12} ${j * 0.38}
     Q${-w * 0.51} 2 ${-w + 19} -44Z
     M${r * w * 0.27} -51 Q${-w * 0.43} -10 ${k * 0.24 - 5} ${j * 0.3} Q-12 -9 ${r * w * 0.27 + 15} -52Z
 "/>`;
   if (!front && near) {
-    marks += `<path d="M-59 -23 C-46 2 -24 16 ${k * 0.29 + 7} ${j * 0.3}
-      Q-34 ${j * 0.3} -59 -4Z
-      M-60 10 Q${k * 0.31 - 26} ${j * 0.5} ${k * 0.48 + 20} ${j * 0.54}
-      Q${k * 0.26 - 32} ${j * 0.61} -54 29Z"/>`;
+    marks += `<path d="M-42 -55 C-55 -30 -46 4 ${k*.19 - 9} ${j*.27}
+      C-44 14 -62 -20 -42 -55Z
+      M-17 -55 C-30 -25 -21 -10 ${k*.26 + 14} ${j*.29}
+      C-20 9 -38 -16 -17 -55Z
+      M14 -56 C-1 -26 22 -18 ${k*.19 + 33} ${j*.20}
+      C${k*.1 + 4} -3 -10 -24 14 -56Z
+      M-58 -3 Q${k*.29 - 29} ${j*.43} ${k*.49 + 18} ${j*.53}
+      Q${k*.29 - 32} ${j*.56} -55 14Z"/>`;
   }
   for (const q of near && front ? [0.54, 0.84] : [0.76]) {
     const m = mix(0, k, q);
@@ -161,12 +168,11 @@ export function tigerBody(asset, t, s, p) {
   const start = p.leap.takeoff;
   const elevate = 27 * ease(start - 0.34, start + 0.12, t) * (1 - ease(start + 0.2, start + 0.9, t));
   const defs = `<defs>
-    <radialGradient id="haunchFade" gradientUnits="userSpaceOnUse" cx="-4" cy="35" r="91">
-      <stop offset=".58" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/>
-    </radialGradient>
+    <linearGradient id="haunchFade" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="-57" y2="-14">
+      <stop stop-color="white" stop-opacity="0"/><stop offset=".66" stop-color="white" stop-opacity=".91"/><stop offset="1" stop-color="white"/>
+    </linearGradient>
     <mask id="haunchBlend" maskUnits="userSpaceOnUse" x="-400" y="-100" width="800" height="560">
-      <rect x="-400" y="-100" width="800" height="560" fill="url(#catFade)"/>
-      <circle cx="-4" cy="35" r="91" fill="url(#haunchFade)"/>
+      <rect x="-400" y="-100" width="800" height="560" fill="url(#haunchFade)"/>
     </mask>
     <linearGradient id="catFur" gradientUnits="userSpaceOnUse" x1="-51" x2="54"><stop stop-color="#c4c0bc"/><stop offset=".47" stop-color="#eeeae2"/><stop offset="1" stop-color="#fffdf7"/></linearGradient>
     <linearGradient id="catFade" gradientUnits="userSpaceOnUse" x1="0" y1="-51" x2="0" y2="21"><stop stop-color="white" stop-opacity="0"/><stop offset="1" stop-color="white"/></linearGradient>

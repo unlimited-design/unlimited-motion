@@ -66,7 +66,11 @@ def validate_art(part):
         or len(part) > 100000
     ):
         raise ValueError("Invalid SVG fragment")
-    root = ET.fromstring("<g>" + part + "</g>")
+    try:
+        root = ET.fromstring("<g>" + part + "</g>")
+    except ET.ParseError as exc:
+        # The layered rig generator retries invalid art once on ValueError.
+        raise ValueError(f"Malformed SVG fragment: {exc}") from exc
     for el in root.iter():
         if (
             el.tag not in tags

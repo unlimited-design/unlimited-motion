@@ -124,3 +124,14 @@ test('leap switches from front fold and hind push to fore reach and hind recover
   const middle = pose(2.95);
   assert.ok(Math.abs(middle[0].pitch - middle[2].pitch) > 10);
 });
+
+test('airborne paws reach and recover independently at the apex', () => {
+  const pose = t => tigerPose(asset, t, 1, params(t, 1)).legs;
+  const apex = pose(3);
+  assert.ok(apex[2].x - apex[0].x > 120);
+  assert.ok(apex[0].pitch - apex[2].pitch > 25);
+  assert.ok(apex[1].y - apex[3].y > 40);
+  for (const i of [1, 3]) {
+    assert.ok(pose(3.5)[i].x - pose(2.5)[i].x > 150);
+  }
+});

@@ -19,3 +19,15 @@ test('stationary wave has exact cycles, returns to rest and uses a single photo'
     }
   }
 });
+
+test('wrist follows the forearm with a delay and returns to rest', () => {
+  const rig = {kind:'standing_wave', duration:8, count:2, left:false, w:140, h:400,
+    sx:30, sy:90, ex:18, ey:151, radius:10, er:12, wx:15, wy:198, wr:9, edge:[[25,170],[24,230]]};
+  const subject = {auto_stride:rig, data_uri:'SOURCE'};
+  const [shoulder, fore, wrist] = waveAngles(rig, 8*.56);
+  assert.ok(Math.abs(fore-122) < 1e-6 && Math.abs(wrist)>2 && Math.abs(shoulder-44)<1e-6);
+  const pose = t => boundActor(subject,t,640,550,140,400,{locomotion:{distance:0,total:1}});
+  assert.match(pose(4), /waveFold/);
+  assert.match(pose(4), /waveHand/);
+  assert.equal(pose(0), pose(8));
+});
